@@ -19,7 +19,7 @@ public class RequestHandler {
         }
 
         List<Object> itemsTmp = RespDeserializer.parseArray(is);
-        List<String > items = itemsTmp.stream().map(i -> (String) i).toList();
+        List<String> items = itemsTmp.stream().map(i -> (String) i).toList();
         Command command = Command.getCommandByName(items.get(0));
 
         switch (command) {
@@ -30,13 +30,30 @@ public class RequestHandler {
                 requests.add(new EchoRequest(items.get(1)));
                 break;
             case SET:
-                requests.add(new SetRequest(items.get(1), items.get(2)));
+                Long timeToExpireInMillis = items.size() == 3 ? null : Long.parseLong(items.get(4));
+                requests.add(new SetRequest(items.get(1), items.get(2), timeToExpireInMillis));
                 break;
             case GET:
                 requests.add(new GetRequest(items.get(1)));
                 break;
+            case RPUSH:
+                requests.add(new RPushRequest(items.get(1), items.subList(2, items.size())));
+                break;
+            case LPUSH:
+                requests.add(new LPushRequest(items.get(1), items.subList(2, items.size())));
+                break;
+            case LPOP:
+                Integer count = items.size() == 3 ? Integer.parseInt(items.get(2)) : null;
+                requests.add(new LPopRequest(items.get(1), count));
+                break;
+            case LRANGE:
+                requests.add(new LRangeRequest(items.get(1), Integer.parseInt(items.get(2)), Integer.parseInt(items.get(3))));
+                break;
+            case LLEN:
+                requests.add(new LLenRequest(items.get(1)));
+                break;
             default:
-                throw new IOException("Invalid command");
+                throw new IOException("Invalid command " + command);
         }
 
         return requests;

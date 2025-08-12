@@ -4,7 +4,12 @@ public enum Command {
     PING("PING"),
     ECHO("ECHO"),
     SET("SET"),
-    GET("GET");
+    GET("GET"),
+    RPUSH("RPUSH"),
+    LPUSH("LPUSH"),
+    LLEN("LLEN"),
+    LPOP("LPOP"),
+    LRANGE("LRANGE");
 
     private final String name;
 
@@ -23,6 +28,6 @@ public enum Command {
             }
         }
 
-        throw new IllegalArgumentException("Invalid command");
+        throw new IllegalArgumentException("Invalid command " + name);
     }
 }
