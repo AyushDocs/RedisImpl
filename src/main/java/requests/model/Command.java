@@ -28,6 +28,13 @@ public enum Command {
     XRANGE("XRANGE"),
     XREAD("XREAD"),
 
+    ZADD("ZADD"),
+    ZREM("ZREM"),
+    ZRANK("ZRANK"),
+    ZCARD("ZCARD"),
+    ZSCORE("ZSCORE"),
+    ZRANGE("ZRANGE"),
+
     COMMAND("COMMAND"),
     INVALID("");
 

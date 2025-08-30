@@ -17,6 +17,7 @@ import requests.master.strings.SetMasterRequest;
 import requests.master.txn.DiscardMasterRequest;
 import requests.master.txn.ExecMasterRequest;
 import requests.master.txn.MultiMasterRequest;
+import requests.master.zsets.*;
 import requests.model.Command;
 import requests.slave.InfoSlaveRequest;
 import requests.slave.lists.LLenSlaveRequest;
@@ -129,6 +130,24 @@ public class RequestParser {
                 break;
             case XREAD:
                 requests.add(new XReadMasterRequest(items.subList(2, items.size())));
+                break;
+            case ZADD:
+                requests.add(new ZAddMasterRequest(items.get(1), Double.parseDouble(items.get(2)), items.get(3)));
+                break;
+            case ZREM:
+                requests.add(new ZRemMasterRequest(items.get(1), items.get(2)));
+                break;
+            case ZRANK:
+                requests.add(new ZRankMasterRequest(items.get(1), items.get(2)));
+                break;
+            case ZCARD:
+                requests.add(new ZCardMasterRequest(items.get(1)));
+                break;
+            case ZSCORE:
+                requests.add(new ZScoreMasterRequest(items.get(1), items.get(2)));
+                break;
+            case ZRANGE:
+                requests.add(new ZRangeMasterRequest(items.get(1), Integer.parseInt(items.get(2)), Integer.parseInt(items.get(3))));
                 break;
             default:
                 requests.add(new InvalidRequest(items));
