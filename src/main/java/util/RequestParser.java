@@ -5,6 +5,9 @@ import requests.*;
 import requests.master.InfoMasterRequest;
 import requests.master.TypeMasterCommand;
 import requests.master.lists.*;
+import requests.master.pubsub.PublishRequest;
+import requests.master.pubsub.SubscribeRequest;
+import requests.master.pubsub.UnsubscribeRequest;
 import requests.master.repl.PSyncMasterRequest;
 import requests.master.repl.ReplConfMasterRequest;
 import requests.master.streams.XAddMasterRequest;
@@ -53,6 +56,41 @@ public class RequestParser {
                 addMasterRequests(requests, items);
             } else {
                 addSlaveRequests(requests, items);
+            }
+        }
+
+        return requests;
+    }
+
+    public static List<Request> parseSubscriberRequests(InputStream is) throws IOException {
+        List<Request> requests = new ArrayList<>();
+
+        while (is.available() > 0) {
+            char c = (char) is.read();
+            if (c != ASTERISK) {
+                throw new IOException("Invalid byte, expected array " + c);
+            }
+
+            List<Object> itemsTmp = RespDeserializer.parseArray(is);
+            List<String> items = itemsTmp.stream().map(i -> (String) i).toList();
+
+            Command command = Command.getCommandByName(items.get(0).toUpperCase());
+
+            switch (command) {
+                case SUBSCRIBE:
+                    requests.add(new SubscribeRequest(items.get(1)));
+                    break;
+                case UNSUBSCRIBE:
+                    requests.add(new UnsubscribeRequest(items.get(1)));
+                    break;
+                case PSUBSCRIBE:
+                case PUNSUBSCRIBE:
+                case QUIT:
+                case PING:
+                    requests.add(new PingRequest());
+                    break;
+                default:
+                    requests.add(new InvalidRequest(items));
             }
         }
 
@@ -148,6 +186,12 @@ public class RequestParser {
                 break;
             case ZRANGE:
                 requests.add(new ZRangeMasterRequest(items.get(1), Integer.parseInt(items.get(2)), Integer.parseInt(items.get(3))));
+                break;
+            case SUBSCRIBE:
+                requests.add(new SubscribeRequest(items.get(1)));
+                break;
+            case PUBLISH:
+                requests.add(new PublishRequest(items.get(1), items.get(2)));
                 break;
             default:
                 requests.add(new InvalidRequest(items));
