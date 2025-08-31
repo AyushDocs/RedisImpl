@@ -42,6 +42,10 @@ public enum Command {
     PUBLISH("PUBLISH"),
     QUIT("QUIT"),
 
+    GEOADD("GEOADD"),
+    GEOPOS("GEOPOS"),
+    GEODIST("GEODIST"),
+
     COMMAND("COMMAND"),
     INVALID("");
 
