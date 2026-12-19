@@ -1,7 +1,6 @@
 package requests.master.pubsub;
 
 import requests.Request;
-import requests.model.Channel;
 import requests.model.Client;
 import requests.model.Command;
 import requests.model.Response;
@@ -14,10 +13,10 @@ import java.io.IOException;
 import java.util.List;
 
 public class SubscribeRequest implements Request {
-    private final Channel channel;
+    private final String channelName;
 
     public SubscribeRequest(String channelName) {
-        this.channel = PubSubManager.getInstance().getChannel(channelName);
+        this.channelName = channelName;
     }
 
     @Override
@@ -29,11 +28,10 @@ public class SubscribeRequest implements Request {
     public void execute(Client client) throws IOException {
         client.startSubscription();
 
-        client.subscribeChannel(channel);
-        channel.addClient(client);
+        PubSubManager.getInstance().subscribe(channelName, client);
 
         Response response = new Response(RespSerializer.asArray(
-                List.of(SUBSCRIBE, channel.getName(), String.valueOf(client.getChannels().size())))
+                List.of(SUBSCRIBE, channelName, String.valueOf(client.getChannels().size())))
         );
 
         client.write(response.getResponse());

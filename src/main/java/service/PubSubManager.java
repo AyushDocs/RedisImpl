@@ -1,6 +1,7 @@
 package service;
 
 import requests.model.Channel;
+import requests.model.Client;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,13 +25,26 @@ public class PubSubManager {
     }
 
     public Channel getChannel(String channelName) {
-        if (channelsMap.containsKey(channelName)) {
-            return channelsMap.get(channelName);
-        }
+        return channelsMap.computeIfAbsent(channelName, Channel::new);
+    }
 
-        Channel channel = new Channel((channelName));
-        channelsMap.put(channelName, channel);
+    public void subscribe(String channelName, Client client) {
+        Channel channel = getChannel(channelName);
+        channel.attach(client);
+        client.subscribeChannel(channel);
+    }
 
-        return channel;
+    public void unsubscribe(String channelName, Client client) {
+        Channel channel = getChannel(channelName);
+        channel.detach(client);
+        client.unsubscribeChannel(channel);
+    }
+
+    public int getSubscriberCount(String channelName) {
+        return getChannel(channelName).observerCount();
+    }
+
+    public void publish(String channelName, String content) {
+        getChannel(channelName).notifyObservers(content);
     }
 }

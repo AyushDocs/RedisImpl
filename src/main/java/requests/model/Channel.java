@@ -1,32 +1,51 @@
 package requests.model;
 
+import lombok.extern.slf4j.Slf4j;
+
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-public class Channel {
+@Slf4j
+public class Channel implements Subject {
     private final String name;
-    private final Set<Client> clients;
+    private final Set<Observer> observers;
 
     public Channel(String name) {
         this.name = name;
-        this.clients = new HashSet<>();
+        this.observers = new HashSet<>();
     }
 
     public String getName() {
         return name;
     }
 
-    public Set<Client> getClients() {
-        return clients;
+    @Override
+    public void attach(Observer observer) {
+        observers.add(observer);
     }
 
-    public void addClient(Client client) {
-        clients.add(client);
+    @Override
+    public void detach(Observer observer) {
+        observers.remove(observer);
     }
 
-    public void removeClient(Client client) {
-        clients.remove(client);
+    @Override
+    public int observerCount() {
+        return observers.size();
+    }
+
+    @Override
+    public void notifyObservers(String content) {
+        PubSubMessage message = new PubSubMessage(name, content);
+        for (Observer observer : new HashSet<>(observers)) {
+            try {
+                observer.update(message);
+            } catch (IOException e) {
+                log.error("Message delivery failed for observer on channel {}", name, e);
+            }
+        }
     }
 
     @Override

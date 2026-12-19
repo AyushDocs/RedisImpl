@@ -1,13 +1,17 @@
 package requests.model;
 
 import requests.Request;
+import util.RespSerializer;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SocketChannel;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-public class Client {
+import static conf.constants.Constants.MESSAGE;
+
+public class Client implements Observer {
     private final SocketChannel socketChannel;
     private final ByteBuffer buffer;
 
@@ -85,6 +89,13 @@ public class Client {
 
     public Set<Channel> getChannels() {
         return Collections.unmodifiableSet(subscribedChannels);
+    }
+
+    @Override
+    public void update(PubSubMessage message) throws IOException {
+        String response = RespSerializer.asArray(
+                List.of(MESSAGE, message.channel(), message.content()));
+        write(response.getBytes(StandardCharsets.UTF_8));
     }
 
     public boolean inTransaction() {

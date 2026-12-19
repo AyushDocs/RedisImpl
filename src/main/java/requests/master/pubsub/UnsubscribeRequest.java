@@ -1,7 +1,6 @@
 package requests.master.pubsub;
 
 import requests.Request;
-import requests.model.Channel;
 import requests.model.Client;
 import requests.model.Command;
 import requests.model.Response;
@@ -14,10 +13,10 @@ import java.io.IOException;
 import java.util.List;
 
 public class UnsubscribeRequest implements Request {
-    private final Channel channel;
+    private final String channelName;
 
     public UnsubscribeRequest(String channelName) {
-        this.channel = PubSubManager.getInstance().getChannel(channelName);
+        this.channelName = channelName;
     }
 
     @Override
@@ -29,11 +28,10 @@ public class UnsubscribeRequest implements Request {
     public void execute(Client client) throws IOException {
         client.startSubscription();
 
-        client.unsubscribeChannel(channel);
-        channel.removeClient(client);
+        PubSubManager.getInstance().unsubscribe(channelName, client);
 
         Response response = new Response(RespSerializer.asArray(
-                List.of(UNSUBSCRIBE, channel.getName(), String.valueOf(client.getChannels().size())))
+                List.of(UNSUBSCRIBE, channelName, String.valueOf(client.getChannels().size())))
         );
         client.write(response.getResponse());
     }
