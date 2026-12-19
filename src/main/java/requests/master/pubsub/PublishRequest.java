@@ -8,13 +8,15 @@ import requests.model.Response;
 import service.PubSubManager;
 import util.RespSerializer;
 
+import static conf.constants.Constants.MESSAGE;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.logging.Level;
 
-import static constants.Constants.MESSAGE;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class PublishRequest extends AbstractRequest {
     private final Channel channel;
     private final String message;
@@ -36,7 +38,7 @@ public class PublishRequest extends AbstractRequest {
             try {
                 subscriber.write(RespSerializer.asArray(List.of(MESSAGE, channel.getName(), message)).getBytes(StandardCharsets.UTF_8));
             } catch (IOException e) {
-                LOGGER.log(Level.SEVERE, "Message delivery failed for client: " + client, e);
+                log.error("Message delivery failed for client: {}", client, e);
             }
         }
     }

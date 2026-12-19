@@ -5,12 +5,13 @@ import requests.model.Command;
 import requests.model.Response;
 
 import java.io.IOException;
-import java.util.logging.Logger;
+
+import lombok.extern.slf4j.Slf4j;
 
 import static util.RespConstants.QUEUED_SIMPLE_STRING;
 
+@Slf4j
 public abstract class AbstractRequest implements Request {
-    protected static final Logger LOGGER = Logger.getLogger(AbstractRequest.class.getName());
     protected final Command command;
 
     protected AbstractRequest(Command command) {
