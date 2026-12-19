@@ -11,12 +11,11 @@ import requests.slave.repl.ReplicationRequestFactory;
 import java.util.List;
 
 /**
- * Facade that composes the domain-specific request factories.
+ * Facade that composes the domain-specific request factories and optionally
+ * wraps created requests with decorators.
  *
- * <p>Delegates to {@link MasterRequestFactory}, {@link SlaveRequestFactory},
- * {@link SubscriberRequestFactory}, {@link ReplicationRequestFactory}, and
- * {@link AOFRequestFactory}, each of which uses a registry map instead of
- * switch statements.
+ * <p>When {@code ENABLE_DECORATORS} is true, every created request is wrapped
+ * with {@link LoggingRequestDecorator} and {@link MetricsRequestDecorator}.
  */
 public final class RequestFactory {
 
@@ -31,24 +30,38 @@ public final class RequestFactory {
     }
 
     public static Request createMasterRequest(Command command, List<String> items) {
-        return INSTANCE.masterFactory.create(command, items);
+        return wrap(INSTANCE.masterFactory.create(command, items));
     }
 
     public static Request createSlaveRequest(Command command, List<String> items) {
-        return INSTANCE.slaveFactory.create(command, items);
+        return wrap(INSTANCE.slaveFactory.create(command, items));
     }
 
     public static Request createSubscriberRequest(Command command, List<String> items) {
-        return INSTANCE.subscriberFactory.create(command, items);
+        return wrap(INSTANCE.subscriberFactory.create(command, items));
     }
 
     public static Request createReplicationRequest(Command command, List<String> items) {
-        return INSTANCE.replicationFactory.create(command, items);
+        return wrap(INSTANCE.replicationFactory.create(command, items));
     }
 
     public static Request createAOFRequest(String[] parts) {
         Command command = Command.getCommandByName(parts[0].toUpperCase());
-        return INSTANCE.aofFactory.create(command, parts);
+        return wrap(INSTANCE.aofFactory.create(command, parts));
+    }
+
+    /**
+     * Wraps a request with decorators when enabled.
+     */
+    private static Request wrap(Request request) {
+        if (isDecoratorEnabled()) {
+            return new LoggingRequestDecorator(new MetricsRequestDecorator(request));
+        }
+        return request;
+    }
+
+    private static boolean isDecoratorEnabled() {
+        return Boolean.parseBoolean(System.getProperty("redis.decorators.enabled", "false"));
     }
 
     private static final RequestFactory INSTANCE = new RequestFactory();
