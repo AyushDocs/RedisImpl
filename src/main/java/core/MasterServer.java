@@ -7,8 +7,10 @@ import service.EventLoop;
 import service.MasterReplicationHandler;
 
 import java.io.IOException;
-import java.util.logging.Level;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 public class MasterServer extends Server {
     public MasterServer(Configuration conf) {
         super(conf);
@@ -20,7 +22,7 @@ public class MasterServer extends Server {
             AOFPersistenceHandler.getInstance().loadFromAof();
             EventLoop.getInstance().start();
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Exception while running redis master server. " + e);
+            log.error("Exception while running redis master server.", e);
         } finally {
             AOFPersistenceHandler.getInstance().shutdown();
             BlockingOpsManager.getInstance().shutdown();

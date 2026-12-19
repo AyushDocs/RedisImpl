@@ -5,8 +5,10 @@ import service.EventLoop;
 import service.SlaveReplicationHandler;
 
 import java.io.IOException;
-import java.util.logging.Level;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 public class SlaveServer extends Server {
     public SlaveServer(Configuration conf) {
         super(conf);
@@ -18,7 +20,7 @@ public class SlaveServer extends Server {
             new SlaveReplicationHandler(conf).start(); // Sync with master in separate thread
             EventLoop.getInstance().start();
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Exception running redis slave server. " + e);
+            log.error("Exception running redis slave server.", e);
         }
     }
 }
