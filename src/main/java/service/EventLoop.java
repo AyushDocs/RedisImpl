@@ -3,6 +3,7 @@ package service;
 import conf.Configuration;
 import conf.ConfigurationManager;
 import requests.Request;
+import requests.chain.RequestHandlerChain;
 import requests.model.Client;
 import util.RequestParser;
 
@@ -23,6 +24,7 @@ public class EventLoop {
     private static EventLoop instance;
 
     private final Configuration conf;
+    private final RequestHandlerChain handlerChain;
 
     public static EventLoop getInstance() {
         if (instance == null) {
@@ -34,6 +36,7 @@ public class EventLoop {
 
     private EventLoop() {
         this.conf = ConfigurationManager.getInstance().getConfiguration();
+        this.handlerChain = new RequestHandlerChain();
     }
 
     public void start() throws IOException {
@@ -79,7 +82,7 @@ public class EventLoop {
                         List<Request> requests = handleRequests(client);
 
                         for (Request request : requests) {
-                            request.execute(client);
+                            handlerChain.handle(request, client);
                         }
                     }
                 }
