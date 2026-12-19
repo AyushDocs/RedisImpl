@@ -118,4 +118,8 @@ public class HashStorageImpl<K, V> implements HashStorage<K, V> {
         Map<K, V> map = hashesMap.get(hashKey);
         return map == null ? 0 : map.size();
     }
+
+    Map<K, Map<K, V>> getHashesMap() {
+        return hashesMap;
+    }
 }

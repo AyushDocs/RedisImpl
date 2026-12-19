@@ -13,4 +13,8 @@ public interface Storage<K, V>
                 ListStorage<K, V>,
                 HashStorage<K, V>,
                 StreamAndSortedSetStorage<K, V> {
+
+    StorageSnapshot<K, V> saveSnapshot();
+
+    void restoreSnapshot(StorageSnapshot<K, V> snapshot);
 }

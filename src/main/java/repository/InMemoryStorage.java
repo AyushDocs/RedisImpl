@@ -5,8 +5,12 @@ import ds.Pair;
 import ds.SortedSet;
 import ds.Stream;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 public class InMemoryStorage<K, V extends Comparable<? super V>> implements Storage<K, V> {
@@ -167,5 +171,79 @@ public class InMemoryStorage<K, V extends Comparable<? super V>> implements Stor
         int removedFromStrings = stringStorage.delete(keys);
         int removedFromLists = listStorage.delete(keys);
         return removedFromStrings + removedFromLists;
+    }
+
+    @Override
+    public StorageSnapshot<K, V> saveSnapshot() {
+        Map<K, List<StorageSnapshot.StreamEntry<K, V>>> streams = new HashMap<>();
+        streamStorage.streamsMap.forEach((key, stream) -> {
+            List<StorageSnapshot.StreamEntry<K, V>> entries = new ArrayList<>();
+            for (Entry<K, V> entry : stream.getRange(0, stream.size() - 1)) {
+                entries.add(new StorageSnapshot.StreamEntry<>(
+                        toPaddedEntryId(entry),
+                        new ArrayList<>(entry.getKeysAndValues())));
+            }
+            streams.put(key, entries);
+        });
+
+        Map<K, Map<V, Double>> sortedSets = new HashMap<>();
+        sortedSetsMap.forEach((key, sortedSet) -> {
+            Map<V, Double> members = new HashMap<>();
+            for (V member : sortedSet.zRange(0, sortedSet.zCard() - 1)) {
+                members.put(member, sortedSet.zScore(member));
+            }
+            sortedSets.put(key, members);
+        });
+
+        return new StorageSnapshot<>(
+                new HashMap<>(stringStorage.getValuesMap()),
+                listStorage.getListsMap(),
+                hashStorage.getHashesMap(),
+                streams,
+                sortedSets);
+    }
+
+    @Override
+    public void restoreSnapshot(StorageSnapshot<K, V> snapshot) {
+        Objects.requireNonNull(snapshot, "snapshot");
+
+        Map<K, Stream<K, V>> restoredStreams = new HashMap<>();
+        snapshot.streams().forEach((key, entries) -> {
+            Stream<K, V> stream = new Stream<>();
+            for (StorageSnapshot.StreamEntry<K, V> entry : entries) {
+                stream.addEntry(entry.entryId(), new ArrayList<>(entry.values()));
+            }
+            restoredStreams.put(key, stream);
+        });
+
+        Map<K, SortedSet<V>> restoredSortedSets = new HashMap<>();
+        snapshot.sortedSets().forEach((key, members) -> {
+            SortedSet<V> sortedSet = new SortedSet<>();
+            members.forEach(sortedSet::zAdd);
+            restoredSortedSets.put(key, sortedSet);
+        });
+
+        Map<K, List<V>> restoredLists = new HashMap<>();
+        snapshot.lists().forEach((key, values) ->
+                restoredLists.put(key, new ArrayList<>(values)));
+
+        Map<K, Map<K, V>> restoredHashes = new HashMap<>();
+        snapshot.hashes().forEach((key, values) ->
+                restoredHashes.put(key, new LinkedHashMap<>(values)));
+
+        replaceContents(stringStorage.getValuesMap(), snapshot.stringValues());
+        replaceContents(listStorage.getListsMap(), restoredLists);
+        replaceContents(hashStorage.getHashesMap(), restoredHashes);
+        replaceContents(streamStorage.streamsMap, restoredStreams);
+        replaceContents(sortedSetsMap, restoredSortedSets);
+    }
+
+    private static <K, V> void replaceContents(Map<K, V> target, Map<K, V> source) {
+        target.clear();
+        target.putAll(source);
+    }
+
+    private static String toPaddedEntryId(Entry<?, ?> entry) {
+        return String.format("%016d%016d", entry.getMillis(), entry.getSequenceNumber());
     }
 }
