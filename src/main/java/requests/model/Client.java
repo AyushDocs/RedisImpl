@@ -11,14 +11,13 @@ public class Client {
     private final SocketChannel socketChannel;
     private final ByteBuffer buffer;
 
-    private MODE mode;
+    private ClientState state = new NormalState();
     private final List<Request> queuedRequests;
     private final Set<Channel> subscribedChannels;
 
     public Client(SocketChannel socketChannel) {
         this.socketChannel = socketChannel;
         this.buffer = ByteBuffer.allocate(1024);
-        this.mode = MODE.NORMAL;
 
         queuedRequests = new LinkedList<>();
         subscribedChannels = new HashSet<>();
@@ -44,44 +43,36 @@ public class Client {
         this.queuedRequests.add(request);
     }
 
-    public void blockClient() {
-        this.mode = MODE.BLOCKED;
+    void setState(ClientState state) {
+        this.state = state;
     }
 
-    public void unblockClient() {
-        if (!mode.equals(MODE.BLOCKED)) {
-            throw new UnsupportedOperationException("Cannot unblock a client that's not blocked");
-        }
-        this.mode = MODE.NORMAL;
-    }
-
-    public void startTransaction() {
-        if (!mode.equals(MODE.NORMAL)) {
-            throw new UnsupportedOperationException("Can't start a transaction");
-        }
-        this.mode = MODE.TRANSACTION;
-    }
-
-    public void endTransaction() {
-        if (!mode.equals(MODE.TRANSACTION)) {
-            throw new UnsupportedOperationException("Can't end a transaction when not in one");
-        }
-        this.mode = MODE.NORMAL;
+    void clearQueuedRequests() {
         this.queuedRequests.clear();
     }
 
+    public void blockClient() {
+        state.blockClient(this);
+    }
+
+    public void unblockClient() {
+        state.unblockClient(this);
+    }
+
+    public void startTransaction() {
+        state.startTransaction(this);
+    }
+
+    public void endTransaction() {
+        state.endTransaction(this);
+    }
+
     public void startSubscription() {
-        if (!mode.equals(MODE.NORMAL) && !mode.equals(MODE.SUBSCRIBED)) {
-            throw new UnsupportedOperationException("Can't start a subscription");
-        }
-        this.mode = MODE.SUBSCRIBED;
+        state.startSubscription(this);
     }
 
     public void endSubscription() {
-        if (!mode.equals(MODE.SUBSCRIBED)) {
-            throw new UnsupportedOperationException("Can't end a subscription when not in one");
-        }
-        this.mode = MODE.NORMAL;
+        state.endSubscription(this);
     }
 
     public void subscribeChannel(Channel channel) {
@@ -97,15 +88,11 @@ public class Client {
     }
 
     public boolean inTransaction() {
-        return mode.equals(MODE.TRANSACTION);
+        return state.inTransaction(this);
     }
 
     public boolean inSubscribedMode() {
-        return mode.equals(MODE.SUBSCRIBED);
-    }
-
-    private enum MODE {
-        NORMAL, TRANSACTION, SUBSCRIBED, BLOCKED
+        return state.inSubscribedMode(this);
     }
 
     @Override
