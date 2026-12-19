@@ -10,13 +10,6 @@ import java.util.List;
 
 import static util.RespConstants.ASTERISK;
 
-/**
- * Parses RESP-encoded request buffers into {@link requests.Request} instances.
- *
- * <p>All request instantiation is delegated to {@link RequestFactory}; this
- * class only handles RESP deserialization and routing to the correct factory
- * method based on whether the node is a master, slave, or subscriber.
- */
 public class RequestParser {
     // Private constructor to prevent instantiations
     private RequestParser() {}

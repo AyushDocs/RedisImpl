@@ -42,13 +42,6 @@ import requests.slave.zsets.ZRemSlaveRequest;
 
 import java.util.List;
 
-/**
- * Factory for creating {@link Request} instances based on the parsed {@link Command}.
- *
- * <p>Centralizes all request instantiation logic (previously scattered across
- * {@code RequestParser}'s switch statements) so that adding a new command only
- * requires touching this single class.
- */
 public final class RequestFactory {
 
     private RequestFactory() {
