@@ -1,9 +1,12 @@
 package ds;
 
+import static conf.constants.Constants.HYPHEN;
+
 import java.util.List;
 
-import static constants.Constants.HYPHEN;
+import lombok.Getter;
 
+@Getter
 public class Entry<K, V> {
     private final long millis;
     private final long sequenceNumber;
@@ -17,19 +20,7 @@ public class Entry<K, V> {
         this.sequenceNumber = Long.parseLong(entryId.substring(16, 32));
     }
 
-    public long getMillis() {
-        return millis;
-    }
-
-    public long getSequenceNumber() {
-        return sequenceNumber;
-    }
-
     public String getEntryId() {
         return millis + HYPHEN + sequenceNumber;
-    }
-
-    public List<Pair<K, V>> getKeysAndValues() {
-        return keysAndValues;
     }
 }
