@@ -4,11 +4,6 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.util.List;
 
-/**
- * Writes and flushes every request immediately.
- *
- * <p>Safest policy - no data loss on crash, but highest disk I/O.
- */
 public class AlwaysFsyncStrategy implements FsyncStrategy {
 
     @Override
