@@ -5,9 +5,10 @@ public class ConfigurationConstants {
     public static final Integer DEFAULT_PORT = 6379;
 
     public static final FSYNC_POLICY DEFAULT_FSYNC_POLICY = FSYNC_POLICY.EVERY_SEC;
-    public static final String DATA_DIR = System.getenv("DATA_DIR");
+    public static final String DATA_DIR = System.getenv().getOrDefault("DATA_DIR", "data");
 
     public static final String AOF_FILE_PATH = DATA_DIR + "/aof.txt";
+    public static final String RDB_FILE_PATH = DATA_DIR + "/dump.rdb";
 
     public enum ARGUMENT {
         PORT("--port"),

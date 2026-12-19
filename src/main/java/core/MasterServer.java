@@ -1,12 +1,16 @@
 package core;
 
 import conf.Configuration;
+import conf.ConfigurationConstants;
+import repository.RepositoryManager;
 import service.AOFPersistenceHandler;
 import service.BlockingOpsManager;
 import service.EventLoop;
 import service.MasterReplicationHandler;
+import service.RdbPersistenceHandler;
 
 import java.io.IOException;
+import java.nio.file.Path;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -18,12 +22,26 @@ public class MasterServer extends Server {
 
     @Override
     public void run() {
+        boolean persistenceReady = false;
         try {
-            AOFPersistenceHandler.getInstance().loadFromAof();
+            AOFPersistenceHandler aof = AOFPersistenceHandler.getInstance();
+            if (RdbPersistenceHandler.isNewerThan(Path.of(ConfigurationConstants.AOF_FILE_PATH))) {
+                RdbPersistenceHandler.loadIfPresent(RepositoryManager.getInstance());
+            } else if (!aof.loadFromAof()) {
+                RdbPersistenceHandler.loadIfPresent(RepositoryManager.getInstance());
+            }
+            persistenceReady = true;
             EventLoop.getInstance().start();
         } catch (IOException e) {
             log.error("Exception while running redis master server.", e);
         } finally {
+            if (persistenceReady) {
+                try {
+                    RdbPersistenceHandler.save(RepositoryManager.getInstance());
+                } catch (IOException e) {
+                    log.error("RDB persistence failed during shutdown.", e);
+                }
+            }
             AOFPersistenceHandler.getInstance().shutdown();
             BlockingOpsManager.getInstance().shutdown();
             MasterReplicationHandler.getInstance().shutdown();

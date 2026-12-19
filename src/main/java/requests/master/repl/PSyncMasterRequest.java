@@ -3,25 +3,22 @@ package requests.master.repl;
 import conf.ConfigurationManager;
 import conf.MasterConfiguration;
 import core.Replica;
+import repository.RdbCodec;
+import repository.RepositoryManager;
 import requests.AbstractRequest;
 import requests.model.Client;
 import requests.model.Command;
 import requests.model.Response;
 import service.MasterReplicationHandler;
 
-import java.io.*;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.Objects;
 
-import lombok.extern.slf4j.Slf4j;
 import static util.RespConstants.*;
 
-@Slf4j
 public class PSyncMasterRequest extends AbstractRequest {
-    private static final String EMPTY_RDB_FILE_PATH = "persistence/empty_db_base64";
-
     private final MasterConfiguration configuration;
+    private byte[] rdbBytes;
 
     public PSyncMasterRequest() {
         super(Command.PSYNC);
@@ -30,35 +27,24 @@ public class PSyncMasterRequest extends AbstractRequest {
     }
 
     @Override
-    public Response doExecute() {
+    public Response doExecute() throws IOException {
+        rdbBytes = RdbCodec.encode(RepositoryManager.getInstance().saveSnapshot());
         String response = FULL_RESYNC + " " + configuration.getMasterReplId() + " 0" + CRLF;
         return new Response(response);
     }
 
     @Override
-    public void postExecute(Client client) {
-        try (InputStream is = getClass().getClassLoader().getResourceAsStream(EMPTY_RDB_FILE_PATH)) {
-            Objects.requireNonNull(is, "empty_db_base64 resource missing from classpath");
+    public void postExecute(Client client) throws IOException {
+        byte[] header = (DOLLAR + rdbBytes.length + CRLF).getBytes(StandardCharsets.UTF_8);
 
-            BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
-            String emptyFileBase64 = br.readLine();
+        byte[] data = new byte[header.length + rdbBytes.length];
+        System.arraycopy(header, 0, data, 0, header.length);
+        System.arraycopy(rdbBytes, 0, data, header.length, rdbBytes.length);
+        client.write(data);
 
-            byte[] emptyFileBytes = Base64.getDecoder().decode(emptyFileBase64);
-            byte[] header = (DOLLAR + emptyFileBytes.length + CRLF).getBytes(StandardCharsets.UTF_8);
+        configuration.addReplica(new Replica(client));
 
-            byte[] data = new byte[header.length + emptyFileBytes.length];
-            System.arraycopy(header, 0, data, 0, header.length);
-            System.arraycopy(emptyFileBytes, 0, data,  header.length, emptyFileBytes.length);
-
-            client.write(data);
-
-            configuration.addReplica(new Replica(client));
-
-            MasterReplicationHandler handler = MasterReplicationHandler.getInstance();
-            if (!handler.isRunning()) handler.start();
-
-        }   catch (IOException e) {
-            log.error("Exception getting rdb file {}", e);
-        }
+        MasterReplicationHandler handler = MasterReplicationHandler.getInstance();
+        if (!handler.isRunning()) handler.start();
     }
 }

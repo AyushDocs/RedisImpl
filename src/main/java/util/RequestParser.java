@@ -1,6 +1,8 @@
 package util;
 
 import conf.Configuration;
+import repository.RdbCodec;
+import repository.RepositoryManager;
 import requests.RequestFactory;
 import requests.model.Command;
 
@@ -87,9 +89,10 @@ public class RequestParser {
         return requests;
     }
 
-    public static void parseRdbFile(ByteBuffer buffer) {
-        buffer.flip();
-        buffer.clear();
+    public static void parseRdbFile(ByteBuffer buffer) throws IOException {
+        byte[] rdb = new byte[buffer.remaining()];
+        buffer.get(rdb);
+        RepositoryManager.getInstance().restoreSnapshot(RdbCodec.decode(rdb));
     }
 
     public static requests.Request parseAOFRequests(String line) {

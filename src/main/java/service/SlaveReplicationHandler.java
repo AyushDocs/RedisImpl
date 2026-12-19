@@ -7,6 +7,7 @@ import requests.model.Client;
 import util.RequestParser;
 import util.RespSerializer;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
@@ -86,20 +87,11 @@ public class SlaveReplicationHandler extends Thread {
 
     private void initiateHandshake(Client client) throws IOException {
         // Max of length of (PONG, OK, FULL_RESYNC)
-        int pongLen = PONG_SIMPLE_STRING.getBytes().length;
-        int okLen = OK_SIMPLE_STRING.getBytes().length;
-        int fullResyncLen = 56; // +FULLRESYNC <REPL_ID> 0\r\n
-
-        ByteBuffer buffer = client.getBuffer();
-
         // Send PING
         String PING = RespSerializer.asArray(List.of("PING"));
         client.write(PING.getBytes(StandardCharsets.UTF_8));
 
-        client.read(buffer);
-        String response1 = new String(buffer.array(), 0, pongLen, StandardCharsets.UTF_8);
-        buffer.clear();
-
+        String response1 = readLine(client);
         if (!PONG_SIMPLE_STRING.equals(response1)) {
             throw new IOException("Handshake with master failed, expected PONG");
         }
@@ -108,10 +100,7 @@ public class SlaveReplicationHandler extends Thread {
         String REPL_CONF_1 = RespSerializer.asArray(List.of("REPLCONF", "listening-port", conf.getPort().toString()));
         client.write(REPL_CONF_1.getBytes(StandardCharsets.UTF_8));
 
-        client.read(buffer);
-        String response2 = new String(buffer.array(), 0, okLen, StandardCharsets.UTF_8);
-        buffer.clear();
-
+        String response2 = readLine(client);
         if (!OK_SIMPLE_STRING.equals(response2)) {
             throw new IOException("Handshake with master failed, expected OK for REPLCONF listening-port");
         }
@@ -120,10 +109,7 @@ public class SlaveReplicationHandler extends Thread {
         String REPL_CONF_2 = RespSerializer.asArray(List.of("REPLCONF", "capa", "psync2"));
         client.write(REPL_CONF_2.getBytes(StandardCharsets.UTF_8));
 
-        client.read(buffer);
-        String response3 = new String(buffer.array(), 0, okLen, StandardCharsets.UTF_8);
-        buffer.clear();
-
+        String response3 = readLine(client);
         if (!OK_SIMPLE_STRING.equals(response3)) {
             throw new IOException("Handshake with master failed, expected OK for REPLCONF capa");
         }
@@ -132,10 +118,7 @@ public class SlaveReplicationHandler extends Thread {
         String PSYNC = RespSerializer.asArray(List.of("PSYNC", "?", "-1"));
         client.write(PSYNC.getBytes(StandardCharsets.UTF_8));
 
-        client.read(buffer);
-        String response4 = new String(buffer.array(), 0, fullResyncLen, StandardCharsets.UTF_8);
-        buffer.clear();
-
+        String response4 = readLine(client);
         Matcher matcher = FULL_RESYNC_PATTERN.matcher(response4);
         if (!matcher.matches()) {
             throw new IOException("Handshake with master failed, expected proper response for PSYNC");
@@ -145,9 +128,50 @@ public class SlaveReplicationHandler extends Thread {
     }
 
     private void receiveRdbFile(Client client) throws IOException {
-        ByteBuffer buffer = client.getBuffer();
-        client.read(buffer);
+        String header = readLine(client);
+        if (!header.startsWith("$")) {
+            throw new IOException("Expected an RDB bulk-string header");
+        }
 
-        RequestParser.parseRdbFile(buffer);
+        int length;
+        try {
+            length = Integer.parseInt(header.substring(1, header.length() - 2));
+        } catch (NumberFormatException e) {
+            throw new IOException("Invalid RDB bulk-string length", e);
+        }
+        if (length < 0) {
+            throw new IOException("Invalid negative RDB bulk-string length");
+        }
+
+        ByteBuffer rdb = ByteBuffer.allocate(length);
+        while (rdb.hasRemaining()) {
+            int read = client.read(rdb);
+            if (read == -1) {
+                throw new IOException("RDB bulk string ended before its declared length");
+            }
+        }
+        rdb.flip();
+        RequestParser.parseRdbFile(rdb);
+    }
+
+    private String readLine(Client client) throws IOException {
+        ByteArrayOutputStream line = new ByteArrayOutputStream();
+        ByteBuffer nextByte = ByteBuffer.allocate(1);
+        int previous = -1;
+
+        while (line.size() <= 4096) {
+            nextByte.clear();
+            int read = client.read(nextByte);
+            if (read == -1) {
+                throw new IOException("Connection closed while reading replication response");
+            }
+            int current = nextByte.array()[0] & 0xFF;
+            line.write(current);
+            if (previous == '\r' && current == '\n') {
+                return line.toString(StandardCharsets.UTF_8);
+            }
+            previous = current;
+        }
+        throw new IOException("Replication response line exceeds maximum length");
     }
 }

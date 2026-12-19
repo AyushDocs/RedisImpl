@@ -18,6 +18,14 @@ This project implements core Redis functionality from scratch, focusing on perfo
 - **Transactions**
 - **Asynchronous Master–Slave Replication**
 - **Append-Only File (AOF) Persistence**
+- **Redis-compatible RDB snapshots** for strings, lists, hashes, and sorted sets
+
+RDB save/load supports Redis RDB versions 5–11 for strings, lists, hashes, and
+sorted sets. Unsupported object encodings, databases other than DB 0, and
+stream data are rejected rather than silently discarded. On startup, the newer
+of a non-empty AOF and `dump.rdb` is used; `DATA_DIR` defaults to `./data`. The
+master also sends its current supported RDB snapshot during full replication
+sync.
 
 ## Tech Stack
 - **Language:** Java  

@@ -37,7 +37,7 @@ public abstract class AbstractRequest implements Request {
         postExecute(client);
     }
 
-    public abstract Response doExecute();
+    public abstract Response doExecute() throws IOException;
 
-    public void postExecute(Client client) {}
+    public void postExecute(Client client) throws IOException {}
 }

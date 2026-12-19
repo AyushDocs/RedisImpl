@@ -8,6 +8,8 @@ import requests.model.Client;
 import util.RequestParser;
 
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -38,7 +40,9 @@ public class AOFPersistenceHandler {
 
     private AOFPersistenceHandler() {
         try {
-            this.writer = new BufferedWriter(new FileWriter(ConfigurationConstants.AOF_FILE_PATH, true));
+            Path aofPath = Path.of(ConfigurationConstants.AOF_FILE_PATH);
+            Files.createDirectories(aofPath.toAbsolutePath().getParent());
+            this.writer = new BufferedWriter(new FileWriter(aofPath.toFile(), true));
             this.fsyncStrategy = ConfigurationManager.getInstance().getConfiguration().getFsyncStrategy();
             this.buffer = new LinkedList<>();
 
@@ -75,22 +79,25 @@ public class AOFPersistenceHandler {
         buffer.clear();
     }
 
-    public void loadFromAof() {
+    public boolean loadFromAof() throws IOException {
         File file = new File(ConfigurationConstants.AOF_FILE_PATH);
-        if (!file.exists()) return;
+        if (!file.exists() || file.length() == 0) return false;
 
         Client dummy = new Client(null);
+        boolean loaded = false;
 
         try (BufferedReader br = new BufferedReader(new FileReader(file))) {
             String line;
             while ((line = br.readLine()) != null) {
+                if (line.isBlank()) {
+                    continue;
+                }
                 Request request = RequestParser.parseAOFRequests(line);
                 request.execute(dummy);
+                loaded = true;
             }
-
-        } catch (IOException e) {
-            throw new RuntimeException(e);
         }
+        return loaded;
     }
 
     public void shutdown() {
