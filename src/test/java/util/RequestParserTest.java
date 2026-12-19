@@ -3,15 +3,13 @@ package util;
 import conf.Configuration;
 import conf.ConfigurationConstants;
 import conf.MasterConfiguration;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
-import requests.AbstractRequest;
-import org.junit.jupiter.api.Test;
 import requests.Request;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -31,59 +29,44 @@ class RequestParserTest {
 
 
     @Test
-    void testSingleRequest() {
+    void testSingleRequest() throws IOException {
         String input = "*1\r\n$4\r\nPING\r\n";
+        List<Request> requests = RequestParser.parseRequests(requestBuffer(input), conf);
 
-        try (InputStream is = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8))){
-            List<Request> requests = RequestParser.parseRequests(is, conf);
-
-            assertNotNull(requests);
-            assertEquals(1, requests.size());
-
-            Request request = requests.get(0);
-            assertEquals(PING, request.getCommand());
-        } catch (IOException e) {
-            fail();
-        }
+        assertNotNull(requests);
+        assertEquals(1, requests.size());
+        assertEquals(PING, requests.get(0).getCommand());
     }
 
     @Test
-    void testMultipleRequests() {
+    void testMultipleRequests() throws IOException {
         String input = "*1\r\n$4\r\nPING\r\n*2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n";
+        List<Request> requests = RequestParser.parseRequests(requestBuffer(input), conf);
 
-        try (InputStream is = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8))){
-            List<Request> requests = RequestParser.parseRequests(is, conf);
-
-            assertNotNull(requests);
-            assertEquals(2, requests.size());
-
-            assertEquals(PING, requests.get(0).getCommand());
-            assertEquals(ECHO, requests.get(1).getCommand());
-        } catch (IOException e) {
-            fail();
-        }
+        assertNotNull(requests);
+        assertEquals(2, requests.size());
+        assertEquals(PING, requests.get(0).getCommand());
+        assertEquals(ECHO, requests.get(1).getCommand());
     }
 
     @Test
-    void testEmptyInput() {
-        try (InputStream is = new ByteArrayInputStream(new byte[0])){
-            List<Request> requests = RequestParser.parseRequests(is, conf);
-            assertTrue(requests.isEmpty());
-        } catch (IOException e) {
-            fail();
-        }
+    void testEmptyInput() throws IOException {
+        List<Request> requests = RequestParser.parseRequests(requestBuffer(""), conf);
+        assertTrue(requests.isEmpty());
     }
 
     @Test
-    public void testInvalidInput() {
+    void testInvalidInput() {
         String invalidInput = "*1\r\n$3\r\nHAHAHA"; // Invalid bulk string
 
-        try (InputStream is = new ByteArrayInputStream(invalidInput.getBytes(StandardCharsets.UTF_8))) {
-            assertThrows(IOException.class, () -> {
-                RequestParser.parseRequests(is, conf);
-            });
-        } catch (IOException e) {
-            fail();
-        }
+        assertThrows(IOException.class,
+                () -> RequestParser.parseRequests(requestBuffer(invalidInput), conf));
+    }
+
+    private ByteBuffer requestBuffer(String input) {
+        byte[] bytes = input.getBytes(StandardCharsets.UTF_8);
+        ByteBuffer buffer = ByteBuffer.allocate(bytes.length);
+        buffer.put(bytes);
+        return buffer;
     }
 }

@@ -54,7 +54,9 @@ public class DelMasterRequestTest {
         Response response = delRequest.doExecute();
 
         assertArrayEquals(":1\r\n".getBytes(), response.getResponse());
+        assertTrue(storage.get("key1").isEmpty());
+        assertEquals(0, storage.lLen("key1"));
 
-        storage.delete(List.of("key2", "key3"));
+        storage.delete(List.of("key1", "key2", "key3"));
     }
 }

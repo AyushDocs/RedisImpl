@@ -164,13 +164,24 @@ public class InMemoryStorage<K, V extends Comparable<? super V>> implements Stor
         return sortedSetStorage.zRange(zSetKey, startIdx, endIdx);
     }
 
-    /* ---------- Delete (spans strings and lists) ---------- */
+    /* ---------- Delete ---------- */
 
     @Override
     public Integer delete(List<K> keys) {
-        int removedFromStrings = stringStorage.delete(keys);
-        int removedFromLists = listStorage.delete(keys);
-        return removedFromStrings + removedFromLists;
+        int deletedKeys = 0;
+        long now = System.currentTimeMillis();
+        for (K key : keys) {
+            Pair<V, Long> stringValue = stringStorage.getValuesMap().remove(key);
+            boolean removed = stringValue != null && stringValue.getValue() > now;
+            removed |= listStorage.getListsMap().remove(key) != null;
+            removed |= hashStorage.getHashesMap().remove(key) != null;
+            removed |= streamStorage.streamsMap.remove(key) != null;
+            removed |= sortedSetsMap.remove(key) != null;
+            if (removed) {
+                deletedKeys++;
+            }
+        }
+        return deletedKeys;
     }
 
     @Override
