@@ -1,11 +1,17 @@
 package conf;
 
 import core.Replica;
+import lombok.Data;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
+@Getter
+@Setter
 public class MasterConfiguration extends Configuration {
     private final String masterReplId;
     private int masterReplOffset;
@@ -22,16 +28,8 @@ public class MasterConfiguration extends Configuration {
         replicas = new HashSet<>();
     }
 
-    public String getMasterReplId() {
-        return masterReplId;
-    }
-
     public void incrMasterReplOffsetBy(int offset) {
         masterReplOffset += offset;
-    }
-
-    public int getMasterReplOffset() {
-        return masterReplOffset;
     }
 
     public void addReplica(Replica replica) {
@@ -40,9 +38,5 @@ public class MasterConfiguration extends Configuration {
 
     public void removeReplica(Replica replica) {
         replicas.remove(replica);
-    }
-
-    public Set<Replica> getReplicas() {
-        return replicas;
     }
 }
