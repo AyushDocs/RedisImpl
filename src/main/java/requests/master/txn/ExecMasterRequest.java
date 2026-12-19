@@ -1,6 +1,5 @@
 package requests.master.txn;
 
-import constants.ErrorConstants;
 import requests.AbstractRequest;
 import requests.Request;
 import requests.model.Client;
@@ -10,6 +9,8 @@ import requests.model.Response;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+
+import conf.constants.ErrorConstants;
 
 import static util.RespConstants.ASTERISK;
 import static util.RespConstants.CRLF;

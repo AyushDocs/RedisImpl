@@ -1,12 +1,13 @@
 package requests;
 
-import constants.ErrorConstants;
 import requests.model.Client;
 import requests.model.Command;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+
+import conf.constants.ErrorConstants;
 
 public class InvalidRequest implements Request {
     private final List<String> args;

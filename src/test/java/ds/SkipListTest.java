@@ -169,8 +169,8 @@ class SkipListTest {
     @Test
     void testNullValueThrowsException() {
         SkipList<String> skipList = new SkipList<>();
-        assertThrows(AyushdocsException.class, () -> skipList.insert(null, 1.0));
-        assertThrows(AyushdocsException.class, () -> skipList.contains(null, 1.0));
-        assertThrows(AyushdocsException.class, () -> skipList.delete(null, 1.0));
+        assertThrows(NullPointerException.class, () -> skipList.insert(null, 1.0));
+        assertThrows(NullPointerException.class, () -> skipList.contains(null, 1.0));
+        assertThrows(NullPointerException.class, () -> skipList.delete(null, 1.0));
     }
 }

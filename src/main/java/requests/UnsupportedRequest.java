@@ -1,6 +1,5 @@
 package requests;
 
-import constants.ErrorConstants;
 import requests.model.Client;
 import requests.model.Command;
 import requests.model.Response;
@@ -9,6 +8,8 @@ import util.RespConstants;
 import java.io.IOException;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import conf.constants.ErrorConstants;
 
 public class UnsupportedRequest implements Request {
     private final List<String> args;

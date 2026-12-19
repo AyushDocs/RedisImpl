@@ -8,7 +8,7 @@ import util.RespSerializer;
 import java.io.IOException;
 import java.util.List;
 
-import static constants.Constants.PONG;
+import static conf.constants.Constants.PONG;
 import static util.RespConstants.PONG_SIMPLE_STRING;
 
 public class PingRequest implements Request {

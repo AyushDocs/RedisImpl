@@ -10,11 +10,11 @@ import service.AOFPersistenceHandler;
 import service.MasterReplicationHandler;
 import util.RespSerializer;
 
+import static conf.constants.ErrorConstants.ERROR_NOT_AN_INTEGER;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
-
-import static constants.ErrorConstants.ERROR_NOT_AN_INTEGER;
 
 public class IncrMasterRequest extends AbstractRequest {
     private final String key;

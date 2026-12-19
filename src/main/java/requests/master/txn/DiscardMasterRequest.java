@@ -7,7 +7,7 @@ import requests.model.Response;
 
 import java.io.IOException;
 
-import static constants.ErrorConstants.ERROR_DISCARD_WITHOUT_MULTI;
+import static conf.constants.ErrorConstants.ERROR_DISCARD_WITHOUT_MULTI;
 import static util.RespConstants.OK_SIMPLE_STRING;
 
 public class DiscardMasterRequest implements Request {

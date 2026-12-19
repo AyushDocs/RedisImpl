@@ -11,12 +11,12 @@ import service.AOFPersistenceHandler;
 import service.MasterReplicationHandler;
 import util.RespSerializer;
 
+import static conf.constants.ErrorConstants.ERROR_HASH_NOT_AN_INTEGER;
+
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Optional;
-
-import static constants.ErrorConstants.ERROR_HASH_NOT_AN_INTEGER;
 
 public class HIncrByMasterRequest extends AbstractRequest {
     private final String hashKey;

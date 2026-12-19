@@ -10,12 +10,12 @@ import requests.model.Command;
 import requests.model.Response;
 import util.RespSerializer;
 
+import static conf.constants.ErrorConstants.ERROR_INVALID_STREAM_ENTRY_ID;
+import static conf.constants.ErrorConstants.ERROR_ZERO_STREAM_ENTRY_ID;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
-import static constants.ErrorConstants.ERROR_INVALID_STREAM_ENTRY_ID;
-import static constants.ErrorConstants.ERROR_ZERO_STREAM_ENTRY_ID;
 
 public class XReadMasterRequest extends AbstractRequest {
     private final List<Pair<String, String>> streamKeysAndEntryIds;

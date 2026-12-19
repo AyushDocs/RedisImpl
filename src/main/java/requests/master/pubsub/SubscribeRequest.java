@@ -8,10 +8,10 @@ import requests.model.Response;
 import service.PubSubManager;
 import util.RespSerializer;
 
+import static conf.constants.Constants.SUBSCRIBE;
+
 import java.io.IOException;
 import java.util.List;
-
-import static constants.Constants.SUBSCRIBE;
 
 public class SubscribeRequest implements Request {
     private final Channel channel;

@@ -1,8 +1,8 @@
 package util;
 
-import java.util.List;
+import static conf.constants.Constants.*;
 
-import static constants.Constants.*;
+import java.util.List;
 
 public class GeoHashUtil {
     public static final double EARTH_RADIUS_IN_METERS = 6372797.560856; // In metres

@@ -9,10 +9,10 @@ import requests.model.Command;
 import requests.model.Response;
 import util.RespSerializer;
 
-import java.util.List;
+import static conf.constants.ErrorConstants.ERROR_INVALID_STREAM_ENTRY_ID;
+import static conf.constants.ErrorConstants.ERROR_ZERO_STREAM_ENTRY_ID;
 
-import static constants.ErrorConstants.ERROR_INVALID_STREAM_ENTRY_ID;
-import static constants.ErrorConstants.ERROR_ZERO_STREAM_ENTRY_ID;
+import java.util.List;
 
 public class XRangeMasterRequest extends AbstractRequest  {
     private final String streamKey;

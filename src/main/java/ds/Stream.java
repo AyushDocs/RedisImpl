@@ -1,9 +1,9 @@
 package ds;
 
+import static conf.constants.Constants.ZERO_STREAM_ENTRY_ID;
+
 import java.util.LinkedList;
 import java.util.List;
-
-import static constants.Constants.ZERO_STREAM_ENTRY_ID;
 
 public class Stream<K, V> {
     private final Trie trie;

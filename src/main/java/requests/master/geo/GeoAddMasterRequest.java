@@ -9,12 +9,12 @@ import requests.model.Response;
 import util.GeoHashUtil;
 import util.RespSerializer;
 
+import static conf.constants.Constants.*;
+import static conf.constants.ErrorConstants.ERROR_INVALID_COORDINATES;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import static constants.Constants.*;
-import static constants.ErrorConstants.ERROR_INVALID_COORDINATES;
 
 public class GeoAddMasterRequest extends AbstractRequest {
     private Location invalidLocation;

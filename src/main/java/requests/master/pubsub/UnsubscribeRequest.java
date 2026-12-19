@@ -8,10 +8,10 @@ import requests.model.Response;
 import service.PubSubManager;
 import util.RespSerializer;
 
+import static conf.constants.Constants.UNSUBSCRIBE;
+
 import java.io.IOException;
 import java.util.List;
-
-import static constants.Constants.UNSUBSCRIBE;
 
 public class UnsubscribeRequest implements Request {
     private final Channel channel;
