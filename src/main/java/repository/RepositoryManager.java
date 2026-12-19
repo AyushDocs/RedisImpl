@@ -7,7 +7,7 @@ public class RepositoryManager {
 
     public static Storage<String, String> getInstance() {
         if (storage == null) {
-            storage = new InMemoryStorage<>();
+            storage = new LazyStorageProxy<>(InMemoryStorage::new);
         }
 
         return storage;
