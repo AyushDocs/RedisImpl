@@ -1,16 +1,17 @@
 package conf;
 
-import conf.ConfigurationConstants.FSYNC_POLICY;
+import conf.fsync.FsyncStrategy;
+import conf.fsync.FsyncStrategyFactory;
 import conf.ConfigurationConstants.ROLE;
 import core.MasterServer;
 import core.Server;
 import core.SlaveServer;
 
-public class ConfigurationUtil {
+public class ConfigurationFactory {
     public static Configuration getConfigurationFromArgs(String[] args) {
         Integer port = ConfigurationConstants.DEFAULT_PORT;
         ROLE role = ConfigurationConstants.DEFAULT_ROLE;
-        FSYNC_POLICY fsyncPolicy = ConfigurationConstants.DEFAULT_FSYNC_POLICY;
+        FsyncStrategy fsyncStrategy = FsyncStrategyFactory.everySec();
 
         String masterHost = null;
         Integer masterPort = null;
@@ -42,7 +43,7 @@ public class ConfigurationUtil {
         Configuration conf = new MasterConfiguration();
         conf.setPort(port);
         conf.setRole(role);
-        conf.setFsyncPolicy(fsyncPolicy);
+        conf.setFsyncStrategy(fsyncStrategy);
 
         return conf;
     }

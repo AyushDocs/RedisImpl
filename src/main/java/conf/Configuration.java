@@ -1,38 +1,21 @@
 package conf;
 
-import conf.ConfigurationConstants.FSYNC_POLICY;
+import conf.fsync.FsyncStrategy;
+import conf.fsync.FsyncStrategyFactory;
 import conf.ConfigurationConstants.ROLE;
 
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
 public abstract class Configuration {
     private ROLE role;
     private Integer port;
-    private FSYNC_POLICY fsyncPolicy;
+    private FsyncStrategy fsyncStrategy;
 
     public Configuration() {
-    }
-
-    public ROLE getRole() {
-        return role;
-    }
-
-    public void setRole(ROLE role) {
-        this.role = role;
-    }
-
-    public Integer getPort() {
-        return port;
-    }
-
-    public void setPort(Integer port) {
-        this.port = port;
-    }
-
-    public FSYNC_POLICY getFsyncPolicy() {
-        return fsyncPolicy;
-    }
-
-    public void setFsyncPolicy(FSYNC_POLICY fsyncPolicy) {
-        this.fsyncPolicy = fsyncPolicy;
+        this.fsyncStrategy = FsyncStrategyFactory.everySec();
     }
 
     public boolean isMaster() {
