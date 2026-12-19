@@ -13,16 +13,15 @@ import java.nio.ByteBuffer;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import lombok.extern.slf4j.Slf4j;
 import static util.RespConstants.OK_SIMPLE_STRING;
 import static util.RespConstants.PONG_SIMPLE_STRING;
 
+@Slf4j
 public class SlaveReplicationHandler extends Thread {
-    private static final Logger LOGGER = Logger.getLogger(SlaveReplicationHandler.class.getName());
     private static final Pattern FULL_RESYNC_PATTERN = Pattern.compile("^\\+FULLRESYNC (?<replId>\\w+) (?<offset>\\d+)\\r\\n$");
 
     private final Configuration conf;
@@ -48,7 +47,7 @@ public class SlaveReplicationHandler extends Thread {
                 ignored.connect(new InetSocketAddress(masterHost, masterPort));
                 break;
             } catch (IOException e) {
-                LOGGER.log(Level.INFO, "Port not open, retrying...", e);
+                log.info("Port not open, retrying...", e);
                 try {
                     Thread.sleep(retryDelay);
                 } catch (InterruptedException ignored) {
@@ -65,7 +64,7 @@ public class SlaveReplicationHandler extends Thread {
             initiateHandshake(client);
             receiveRdbFile(client);
 
-            LOGGER.log(Level.INFO, "Waiting for requests from master...");
+            log.info("Waiting for requests from master...");
             while (true) {
                 ByteBuffer buffer = client.getBuffer();
 
@@ -142,7 +141,7 @@ public class SlaveReplicationHandler extends Thread {
             throw new IOException("Handshake with master failed, expected proper response for PSYNC");
         }
 
-        LOGGER.log(Level.INFO, "Handshake completed");
+        log.info("Handshake completed");
     }
 
     private void receiveRdbFile(Client client) throws IOException {

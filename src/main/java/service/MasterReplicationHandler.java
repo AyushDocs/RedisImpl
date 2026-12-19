@@ -5,6 +5,7 @@ import conf.MasterConfiguration;
 import core.Replica;
 import requests.model.Client;
 import requests.model.Command;
+import util.RedisThreadFactory;
 import util.RespSerializer;
 import util.ResponseParser;
 
@@ -14,11 +15,11 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 public class MasterReplicationHandler extends Thread {
-    private static final Logger LOGGER = Logger.getLogger(MasterReplicationHandler.class.getName());
     private static MasterReplicationHandler instance;
 
     private static final List<String> REPLCONF_GETACK = List.of("REPLCONF", "GETACK", "*");
@@ -39,7 +40,7 @@ public class MasterReplicationHandler extends Thread {
 
     private MasterReplicationHandler() {
         this.configuration = (MasterConfiguration) ConfigurationManager.getInstance().getConfiguration();
-        this.executorService = Executors.newSingleThreadExecutor();
+        this.executorService = Executors.newSingleThreadExecutor(new RedisThreadFactory("redis-master-replication"));
     }
 
     @Override
@@ -65,7 +66,7 @@ public class MasterReplicationHandler extends Thread {
                     Client client = replica.getClient();
                     client.write(request);
                 } catch (IOException e) {
-                    LOGGER.log(Level.SEVERE, "Exception propagating request to replica. " + e);
+                    log.error("Exception propagating request to replica.", e);
                 }
             }
         });
@@ -92,10 +93,10 @@ public class MasterReplicationHandler extends Thread {
                 int bytesProcessed = Integer.parseInt(items.get(2));
                 replica.setBytesProcessed(bytesProcessed);
 
-                LOGGER.log(Level.INFO, "Bytes processed " + bytesProcessed);
+                log.info("Bytes processed {}", bytesProcessed);
 
             } catch (IOException e) {
-                LOGGER.log(Level.SEVERE, "Exception propagating request to replica. " + e);
+                log.error("Exception propagating request to replica.", e);
             }
         };
     }

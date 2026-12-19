@@ -15,11 +15,11 @@ import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.Iterator;
 import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 public class EventLoop {
-    private static final Logger LOGGER = Logger.getLogger(EventLoop.class.getName());
     private static EventLoop instance;
 
     private final Configuration conf;
@@ -59,7 +59,7 @@ public class EventLoop {
                         socketChannel.configureBlocking(false);
                         socketChannel.register(selector, SelectionKey.OP_READ, new Client(socketChannel));
 
-                        LOGGER.log(Level.INFO, "Client connected: " + socketChannel.getRemoteAddress());
+                        log.info("Client connected: {}", socketChannel.getRemoteAddress());
                     } else if (key.isReadable()) {
                         SocketChannel socketChannel = (SocketChannel) key.channel();
                         Client client = (Client) key.attachment();

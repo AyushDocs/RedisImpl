@@ -1,8 +1,8 @@
 package service;
 
 import conf.ConfigurationConstants;
-import conf.ConfigurationConstants.FSYNC_POLICY;
 import conf.ConfigurationManager;
+import conf.fsync.FsyncStrategy;
 import requests.Request;
 import requests.model.Client;
 import util.RequestParser;
@@ -13,15 +13,16 @@ import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
+import lombok.extern.slf4j.Slf4j;
+import util.RedisThreadFactory;
+
+@Slf4j
 public class AOFPersistenceHandler {
-    private static final Logger LOGGER = Logger.getLogger(AOFPersistenceHandler.class.getName());
 
     private static AOFPersistenceHandler instance;
 
-    private FSYNC_POLICY fsyncPolicy;
+    private FsyncStrategy fsyncStrategy;
     private ScheduledExecutorService executorService;
 
     private BufferedWriter writer;
@@ -38,29 +39,23 @@ public class AOFPersistenceHandler {
     private AOFPersistenceHandler() {
         try {
             this.writer = new BufferedWriter(new FileWriter(ConfigurationConstants.AOF_FILE_PATH, true));
-            this.fsyncPolicy = ConfigurationManager.getInstance().getConfiguration().getFsyncPolicy();
+            this.fsyncStrategy = ConfigurationManager.getInstance().getConfiguration().getFsyncStrategy();
+            this.buffer = new LinkedList<>();
 
-            if (FSYNC_POLICY.EVERY_SEC.equals(fsyncPolicy)) {
-                this.buffer = new LinkedList<>();
-                this.executorService = Executors.newScheduledThreadPool(1);
+            if (fsyncStrategy.requiresPeriodicFlush()) {
+                this.executorService = Executors.newScheduledThreadPool(1, new RedisThreadFactory("redis-aof-persistence"));
                 this.executorService.scheduleAtFixedRate(this::flushToDisk, 1, 1, TimeUnit.SECONDS);
             }
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Append only file persistence setup failed", e);
+            log.error("Append only file persistence setup failed", e);
         }
     }
 
     public void appendRequest(String request) {
-        if (FSYNC_POLICY.ALWAYS.equals(fsyncPolicy)) {
-            try {
-                writer.write(request);
-                writer.newLine();
-                writer.flush();
-            } catch (IOException e) {
-                LOGGER.log(Level.SEVERE, "AOF write failed", e);
-            }
-        } else if (FSYNC_POLICY.EVERY_SEC.equals(fsyncPolicy)) {
-            buffer.add(request);
+        try {
+            fsyncStrategy.onRequest(request, writer, buffer);
+        } catch (IOException e) {
+            log.error("AOF write failed", e);
         }
     }
 
@@ -74,7 +69,7 @@ public class AOFPersistenceHandler {
             }
             writer.flush();
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "AOF write failed", e);
+            log.error("AOF write failed", e);
         }
 
         buffer.clear();
@@ -99,6 +94,8 @@ public class AOFPersistenceHandler {
     }
 
     public void shutdown() {
-        executorService.shutdown();
+        if (executorService != null) {
+            executorService.shutdown();
+        }
     }
 }

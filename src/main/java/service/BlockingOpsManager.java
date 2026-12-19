@@ -10,6 +10,7 @@ import requests.master.lists.RPushMasterRequest;
 import requests.model.Client;
 import requests.model.Command;
 import requests.model.Response;
+import util.RedisThreadFactory;
 import util.RespSerializer;
 
 import java.io.IOException;
@@ -31,8 +32,8 @@ public class BlockingOpsManager {
     // Private constructor to enforce singleton pattern
     private BlockingOpsManager() {
         this.info = new BlockingInfo();
-        this.executorService = Executors.newSingleThreadExecutor();
-        this.scheduler = Executors.newScheduledThreadPool(1);
+        this.executorService = Executors.newSingleThreadExecutor(new RedisThreadFactory("redis-blocking-ops"));
+        this.scheduler = Executors.newScheduledThreadPool(1, new RedisThreadFactory("redis-blocking-scheduler"));
     }
 
     public static BlockingOpsManager getInstance() {
