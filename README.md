@@ -5,11 +5,7 @@
 A lightweight **Redis re-implementation in Java**, built to understand the internals of Redis such as event loops, data structures, persistence, and replication.
 
 ## Overview
-This project implements core Redis functionality from scratch, focusing on performance, networking, and system design concepts behind an in-memory data store.
-
-> **Project endpoint (frozen):** stable résumé-ready `v1.0.0-resume` — see
-> [PROJECT_ENDPOINT.md](PROJECT_ENDPOINT.md). No new features beyond that
-> definition of done until it is tagged.
+This project implements core Redis functionality from scratch, focusing on performance, networking, and system design concepts behind an in-memory data store
 
 ## Features
 - **Non-blocking Event Loop** with I/O multiplexing  
