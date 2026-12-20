@@ -164,6 +164,9 @@ public final class RdbCodec {
             if (expiryMillis != null && expiryMillis <= now) {
                 continue;
             }
+            if (expiryMillis != null && expiryMillis == Long.MAX_VALUE) {
+                expiryMillis = null; // sentinel for "no expiry", not a real expiry time
+            }
             addEntry(entries, keys, new RdbEntry(
                     requireString(entry.getKey(), "key"),
                     expiryMillis,
@@ -265,7 +268,11 @@ public final class RdbCodec {
             case RDB_TYPE_STRING -> {
                 String value = readString(input);
                 if (!expired) {
-                    storage.set(key, value, expiryMillis == null ? null : expiryMillis - System.currentTimeMillis());
+                    // Long.MAX_VALUE is the no-expiry sentinel written by older files; converting
+                    // it to a TTL overflows (now + (MAX - now)) and makes the key look expired.
+                    Long ttlMillis = expiryMillis == null || expiryMillis == Long.MAX_VALUE
+                            ? null : expiryMillis - System.currentTimeMillis();
+                    storage.set(key, value, ttlMillis);
                 }
             }
             case RDB_TYPE_LIST -> {
