@@ -1,2 +1,6 @@
 target/
 .vscode
+data/
+*.rdb
+dump.rdb
+.github/modernize/

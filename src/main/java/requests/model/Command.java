@@ -1,15 +1,36 @@
 package requests.model;
 
 public enum Command {
+    AUTH("AUTH"),
     PING("PING"),
     ECHO("ECHO"),
     INFO("INFO"),
     TYPE("TYPE"),
+    QUIT("QUIT"),
+    HELLO("HELLO"),
+    CLIENT("CLIENT"),
+    SELECT("SELECT"),
 
     SET("SET"),
     GET("GET"),
     DEL("DEL"),
     INCR("INCR"),
+    INCRBY("INCRBY"),
+    DECRBY("DECRBY"),
+    APPEND("APPEND"),
+    STRLEN("STRLEN"),
+    MGET("MGET"),
+    MSET("MSET"),
+
+    EXISTS("EXISTS"),
+    KEYS("KEYS"),
+    FLUSHALL("FLUSHALL"),
+    FLUSHDB("FLUSHDB"),
+    TTL("TTL"),
+    PTTL("PTTL"),
+    EXPIRE("EXPIRE"),
+    PEXPIRE("PEXPIRE"),
+    PERSIST("PERSIST"),
 
     RPUSH("RPUSH"),
     LPUSH("LPUSH"),
@@ -50,10 +71,7 @@ public enum Command {
 
     SUBSCRIBE("SUBSCRIBE"),
     UNSUBSCRIBE("UNSUBSCRIBE"),
-    PSUBSCRIBE("PSUBSCRIBE"),
-    PUNSUBSCRIBE("PUNSUBSCRIBE"),
     PUBLISH("PUBLISH"),
-    QUIT("QUIT"),
 
     GEOADD("GEOADD"),
     GEOPOS("GEOPOS"),

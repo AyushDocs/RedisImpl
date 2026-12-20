@@ -1,0 +1,29 @@
+package requests;
+
+import requests.model.Client;
+import requests.model.Command;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+public class AuthRequest implements Request {
+    private final String password;
+
+    public AuthRequest(String password) {
+        this.password = password;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    @Override
+    public Command getCommand() {
+        return Command.AUTH;
+    }
+
+    @Override
+    public void execute(Client client) throws IOException {
+        client.write("+OK\r\n".getBytes(StandardCharsets.UTF_8));
+    }
+}

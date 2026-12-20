@@ -23,6 +23,7 @@ public class StringStorageImpl<K, V> implements StringStorage<K, V> {
             Long expiryTimeInMillis = pair.getValue();
 
             if (expiryTimeInMillis <= System.currentTimeMillis()) {
+                valuesMap.remove(key, pair);
                 return Optional.empty();
             }
 

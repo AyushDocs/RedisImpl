@@ -12,36 +12,73 @@ import util.RespSerializer;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
 
+import static util.RespConstants.NULL_BULK_STRING;
 import static util.RespConstants.OK_SIMPLE_STRING;
 
 public class SetMasterRequest extends AbstractRequest {
     private final String key;
     private final String value;
     private final Long timeToExpireInMillis;
+    private final boolean nx;
+    private final boolean xx;
+    private final boolean getOld;
+    private final boolean keepTtl;
+    private boolean success;
+    private Long appliedTtl;
 
     public SetMasterRequest(String key, String value, Long timeToExpireInMillis) {
+        this(key, value, timeToExpireInMillis, false, false, false, false);
+    }
+
+    public SetMasterRequest(String key, String value, Long timeToExpireInMillis,
+                            boolean nx, boolean xx, boolean getOld, boolean keepTtl) {
         super(Command.SET);
         this.key = key;
         this.value = value;
         this.timeToExpireInMillis = timeToExpireInMillis;
+        this.nx = nx;
+        this.xx = xx;
+        this.getOld = getOld;
+        this.keepTtl = keepTtl;
     }
 
     @Override
     public Response doExecute() {
         Storage<String, String> storage = RepositoryManager.getInstance();
-        storage.set(key, value, timeToExpireInMillis);
+        boolean exists = storage.exists(key);
+        Optional<String> oldValue = "string".equals(storage.typeOf(key)) ? storage.get(key) : Optional.empty();
 
+        if (nx && exists) {
+            return new Response(getOld ? RespSerializer.asBulkString(oldValue.orElse(null)) : NULL_BULK_STRING);
+        }
+        if (xx && !exists) {
+            return new Response(NULL_BULK_STRING);
+        }
+
+        Long ttl = timeToExpireInMillis;
+        if (ttl == null && keepTtl && exists) {
+            Long at = storage.expiryAtMillis(key);
+            ttl = at == null ? null : Math.max(0L, at - System.currentTimeMillis());
+        }
+        storage.set(key, value, ttl);
+        appliedTtl = ttl;
+        success = true;
+        if (getOld) {
+            return new Response(RespSerializer.asBulkString(oldValue.orElse(null)));
+        }
         return new Response(OK_SIMPLE_STRING);
     }
 
     @Override
     public void postExecute(Client ignored) {
+        if (!success) return;
         List<String> requestParts;
-        if (timeToExpireInMillis == null) {
+        if (appliedTtl == null) {
             requestParts = List.of(command.getName(), key, value);
         } else {
-            requestParts = List.of(command.getName(), key, value, timeToExpireInMillis.toString());
+            requestParts = List.of(command.getName(), key, value, appliedTtl.toString());
         }
 
         byte[] request = RespSerializer.asArray(requestParts).getBytes(StandardCharsets.UTF_8);

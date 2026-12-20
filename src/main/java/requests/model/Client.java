@@ -16,6 +16,9 @@ public class Client implements Observer {
     private final ByteBuffer buffer;
 
     private ClientState state = new NormalState();
+    private boolean authenticated;
+    private long requestWindowStartNanos;
+    private int requestsInWindow;
     private final List<Request> queuedRequests;
     private final Set<Channel> subscribedChannels;
 
@@ -29,6 +32,16 @@ public class Client implements Observer {
 
     public void write(byte[] bytes) throws IOException {
         socketChannel.write(ByteBuffer.wrap(bytes));
+    }
+
+    public void closeConnection() {
+        try {
+            if (socketChannel != null) {
+                socketChannel.close();
+            }
+        } catch (IOException ignored) {
+            // peer already gone
+        }
     }
 
     public int read(ByteBuffer buffer) throws IOException {
@@ -85,10 +98,37 @@ public class Client implements Observer {
 
     public void unsubscribeChannel(Channel channel) {
         subscribedChannels.remove(channel);
+        endSubscriptionIfIdle();
     }
 
     public Set<Channel> getChannels() {
         return Collections.unmodifiableSet(subscribedChannels);
+    }
+
+    public boolean isAuthenticated() {
+        return authenticated;
+    }
+
+    public void authenticate() {
+        authenticated = true;
+    }
+
+    public synchronized boolean allowRequest(long nowNanos, int maxRequests, long windowNanos) {
+        if (requestsInWindow == 0 || nowNanos - requestWindowStartNanos >= windowNanos) {
+            requestWindowStartNanos = nowNanos;
+            requestsInWindow = 0;
+        }
+        if (requestsInWindow >= maxRequests) {
+            return false;
+        }
+        requestsInWindow++;
+        return true;
+    }
+
+    public void endSubscriptionIfIdle() {
+        if (subscribedChannels.isEmpty() && inSubscribedMode()) {
+            endSubscription();
+        }
     }
 
     @Override

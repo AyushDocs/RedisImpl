@@ -180,4 +180,44 @@ public final class LazyStorageProxy<K, V extends Comparable<? super V>> implemen
     public void restoreSnapshot(StorageSnapshot<K, V> snapshot) {
         delegate().restoreSnapshot(snapshot);
     }
+
+    @Override
+    public boolean exists(K key) {
+        return delegate().exists(key);
+    }
+
+    @Override
+    public List<K> keys() {
+        return delegate().keys();
+    }
+
+    @Override
+    public String typeOf(K key) {
+        return delegate().typeOf(key);
+    }
+
+    @Override
+    public boolean expire(K key, long delayMillis) {
+        return delegate().expire(key, delayMillis);
+    }
+
+    @Override
+    public boolean persist(K key) {
+        return delegate().persist(key);
+    }
+
+    @Override
+    public Long expiryAtMillis(K key) {
+        return delegate().expiryAtMillis(key);
+    }
+
+    @Override
+    public int purgeExpiredKeys() {
+        return delegate().purgeExpiredKeys();
+    }
+
+    @Override
+    public void flushAll() {
+        delegate().flushAll();
+    }
 }

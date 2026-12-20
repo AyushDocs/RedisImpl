@@ -12,10 +12,14 @@ RUN mvn package -DskipTests -B
 
 # ---------- Runtime Stage ----------
 FROM eclipse-temurin:21-jre
+# redis-cli is used by the Docker healthcheck.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends redis-tools \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # Copy the jar from the build stage
-COPY --from=build /app/target/*.jar app.jar
+COPY --from=build /app/target/redis-1.0-SNAPSHOT.jar app.jar
 
 # Copy entrypoint script
 COPY entrypoint.sh .

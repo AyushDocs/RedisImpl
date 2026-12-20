@@ -2,6 +2,7 @@ package service;
 
 import conf.Configuration;
 import conf.ConfigurationManager;
+import repository.RepositoryManager;
 import requests.Request;
 import requests.chain.RequestHandlerChain;
 import requests.model.Client;
@@ -48,7 +49,8 @@ public class EventLoop {
             serverChannel.register(selector, SelectionKey.OP_ACCEPT);
 
             while (true) {
-                selector.select();
+                selector.select(100); // timeout drives the periodic expiry sweep below
+                RepositoryManager.getInstance().purgeExpiredKeys();
                 Iterator<SelectionKey> keysItr = selector.selectedKeys().iterator();
 
                 while (keysItr.hasNext()) {
@@ -72,17 +74,32 @@ public class EventLoop {
                         try {
                             read = socketChannel.read(buffer);
                             if (read == -1) {
-                                socketChannel.close();
+                                closeClient(key, client);
                                 continue;
                             }
                         } catch (IOException e) {
-                            socketChannel.close();
+                            log.debug("Client connection read failed", e);
+                            closeClient(key, client);
+                            continue;
                         }
 
-                        List<Request> requests = handleRequests(client);
+                        List<Request> requests;
+                        try {
+                            requests = handleRequests(client);
+                        } catch (IOException e) {
+                            log.debug("Invalid request from client", e);
+                            closeClient(key, client);
+                            continue;
+                        }
 
                         for (Request request : requests) {
-                            handlerChain.handle(request, client);
+                            try {
+                                handlerChain.handle(request, client);
+                            } catch (IOException e) {
+                                log.debug("Client request failed", e);
+                                closeClient(key, client);
+                                break;
+                            }
                         }
                     }
                 }
@@ -95,5 +112,15 @@ public class EventLoop {
             return RequestParser.parseSubscriberRequests(client.getBuffer());
         }
         return RequestParser.parseRequests(client.getBuffer(), conf);
+    }
+
+    private void closeClient(SelectionKey key, Client client) {
+        PubSubManager.getInstance().disconnect(client);
+        key.cancel();
+        try {
+            key.channel().close();
+        } catch (IOException e) {
+            log.debug("Failed to close client connection", e);
+        }
     }
 }

@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   redis-master:
     build: .
@@ -8,23 +6,44 @@ services:
       REDIS_ROLE: master
       REDIS_PORT: 6379
       DATA_DIR: /data
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
       - "6379:6379"
     volumes:
-      - redis-master-data:${DATA_DIR}
+      - redis-master-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6379 $$([ -n \"$$REDIS_PASSWORD\" ] && echo -a $$REDIS_PASSWORD) PING | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
 
   redis-replica:
     build: .
+    container_name: redis-replica
     depends_on:
-      - redis-master
+      redis-master:
+        condition: service_healthy
     environment:
       REDIS_ROLE: slave
       REDIS_MASTER_HOST: redis-master
       REDIS_MASTER_PORT: 6379
       REDIS_PORT: 6379
+      DATA_DIR: /data
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     ports:
-      - "6380-6390:6379"
+      - "6380:6379"
+    volumes:
+      - redis-replica-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6379 $$([ -n \"$$REDIS_PASSWORD\" ] && echo -a $$REDIS_PASSWORD) PING | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
 
 volumes:
   redis-master-data:
+    driver: local
+  redis-replica-data:
     driver: local

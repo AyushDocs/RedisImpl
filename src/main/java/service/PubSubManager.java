@@ -4,6 +4,7 @@ import requests.model.Channel;
 import requests.model.Client;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 
 public class PubSubManager {
@@ -11,8 +12,7 @@ public class PubSubManager {
 
     private final Map<String, Channel> channelsMap;
 
-    // Private constructor to enforce singleton pattern
-    private PubSubManager() {
+    PubSubManager() {
         this.channelsMap = new HashMap<>();
     }
 
@@ -32,19 +32,45 @@ public class PubSubManager {
         Channel channel = getChannel(channelName);
         channel.attach(client);
         client.subscribeChannel(channel);
+        client.startSubscription();
     }
 
     public void unsubscribe(String channelName, Client client) {
-        Channel channel = getChannel(channelName);
-        channel.detach(client);
-        client.unsubscribeChannel(channel);
+        Channel channel = channelsMap.get(channelName);
+        if (channel != null) {
+            channel.detach(client);
+            client.unsubscribeChannel(channel);
+            removeIfEmpty(channelName, channel);
+        } else {
+            client.endSubscriptionIfIdle();
+        }
+    }
+
+    public void disconnect(Client client) {
+        for (Channel channel : new HashSet<>(client.getChannels())) {
+            channel.detach(client);
+            client.unsubscribeChannel(channel);
+            removeIfEmpty(channel.getName(), channel);
+        }
+        client.endSubscriptionIfIdle();
     }
 
     public int getSubscriberCount(String channelName) {
-        return getChannel(channelName).observerCount();
+        Channel channel = channelsMap.get(channelName);
+        return channel == null ? 0 : channel.observerCount();
     }
 
     public void publish(String channelName, String content) {
-        getChannel(channelName).notifyObservers(content);
+        Channel channel = channelsMap.get(channelName);
+        if (channel != null) {
+            channel.notifyObservers(content);
+            removeIfEmpty(channelName, channel);
+        }
+    }
+
+    private void removeIfEmpty(String channelName, Channel channel) {
+        if (channel.observerCount() == 0) {
+            channelsMap.remove(channelName, channel);
+        }
     }
 }

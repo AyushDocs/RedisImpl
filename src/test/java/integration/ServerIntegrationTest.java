@@ -1,0 +1,323 @@
+package integration;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.TestMethodOrder;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.Closeable;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Boots the real server as a subprocess and talks RESP over a socket.
+ * Covers the endpoint checklist: connection stubs, key/string commands,
+ * expiry, transactions, pub/sub, AOF+RDB restart, replication.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+class ServerIntegrationTest {
+
+    private Path dataDir;
+    private int port;
+    private Process master;
+
+    private record Simple(String value) {}
+    private record RespError(String value) {}
+
+    /* ---------------- RESP client ---------------- */
+
+    private static final class RespClient implements Closeable {
+        private final Socket socket;
+        private final InputStream in;
+        private final BufferedOutputStream out;
+
+        RespClient(int port) throws IOException {
+            socket = new Socket("127.0.0.1", port);
+            socket.setSoTimeout(5000);
+            socket.setTcpNoDelay(true);
+            in = new BufferedInputStream(socket.getInputStream());
+            out = new BufferedOutputStream(socket.getOutputStream());
+        }
+
+        Object send(String... parts) throws IOException {
+            StringBuilder sb = new StringBuilder();
+            sb.append('*').append(parts.length).append("\r\n");
+            for (String part : parts) {
+                byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
+                sb.append('$').append(bytes.length).append("\r\n").append(part).append("\r\n");
+            }
+            out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+            out.flush();
+            return readReply();
+        }
+
+        Object readReply() throws IOException {
+            int prefix = in.read();
+            if (prefix == -1) throw new IOException("server closed connection");
+            String line = readLine();
+            return switch (prefix) {
+                case '+' -> new Simple(line);
+                case '-' -> new RespError(line);
+                case ':' -> Long.parseLong(line);
+                case '$' -> {
+                    int len = Integer.parseInt(line);
+                    if (len < 0) yield null;
+                    byte[] bytes = in.readNBytes(len);
+                    in.readNBytes(2); // CRLF
+                    yield new String(bytes, StandardCharsets.UTF_8);
+                }
+                case '*', '%' -> {
+                    int count = Integer.parseInt(line);
+                    if (count < 0) yield null;
+                    int elements = prefix == '%' ? count * 2 : count; // map = key/value pairs
+                    List<Object> items = new ArrayList<>(elements);
+                    for (int i = 0; i < elements; i++) items.add(readReply());
+                    yield items;
+                }
+                default -> throw new IOException("unexpected RESP prefix: " + (char) prefix);
+            };
+        }
+
+        private String readLine() throws IOException {
+            StringBuilder sb = new StringBuilder();
+            int c;
+            while ((c = in.read()) != -1) {
+                if (c == '\n') break;
+                if (c != '\r') sb.append((char) c);
+            }
+            return sb.toString();
+        }
+
+        @Override
+        public void close() throws IOException {
+            socket.close();
+        }
+    }
+
+    /* ---------------- server process ---------------- */
+
+    private static int freePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
+    private static Process startServer(int port, Path dir, Integer replicaOfPort) throws IOException, InterruptedException {
+        Files.createDirectories(dir);
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        List<String> cmd = new ArrayList<>(List.of(
+                java, "-cp", System.getProperty("java.class.path"), "App", "--port", String.valueOf(port)));
+        if (replicaOfPort != null) {
+            cmd.add("--replicaof");
+            cmd.add("127.0.0.1 " + replicaOfPort);
+        }
+        ProcessBuilder builder = new ProcessBuilder(cmd);
+        builder.environment().put("DATA_DIR", dir.toAbsolutePath().toString());
+        builder.environment().put("REDIS_PASSWORD", "");
+        builder.redirectErrorStream(true);
+        builder.redirectOutput(dir.resolve("server.log").toFile());
+        Process process = builder.start();
+        waitForPing(port, process, dir);
+        return process;
+    }
+
+    private static void waitForPing(int port, Process process, Path dir) throws IOException, InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        while (System.nanoTime() < deadline) {
+            if (!process.isAlive()) {
+                String log = Files.exists(dir.resolve("server.log"))
+                        ? Files.readString(dir.resolve("server.log")) : "";
+                throw new AssertionError("server exited early on port " + port + ":\n" + log);
+            }
+            try (RespClient client = new RespClient(port)) {
+                if (client.send("PING") instanceof Simple s && s.value().equals("PONG")) return;
+            } catch (IOException ignored) {
+                // not up yet
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("server did not start on port " + port);
+    }
+
+    private static void stop(Process process) throws InterruptedException {
+        if (process == null) return;
+        process.destroy(); // SIGTERM -> MasterServer shutdown hook saves RDB
+        if (!process.waitFor(10, TimeUnit.SECONDS)) {
+            process.destroyForcibly();
+            process.waitFor(5, TimeUnit.SECONDS);
+        }
+    }
+
+    @BeforeAll
+    void startMaster() throws Exception {
+        dataDir = Files.createTempDirectory("redis-it-master");
+        port = freePort();
+        master = startServer(port, dataDir, null);
+    }
+
+    @AfterAll
+    void stopMaster() throws Exception {
+        stop(master);
+    }
+
+    private RespClient client() throws IOException {
+        return new RespClient(port);
+    }
+
+    /* ---------------- tests ---------------- */
+
+    @Test
+    @Order(1)
+    void connectionStubsAndPing() throws Exception {
+        try (RespClient c = client()) {
+            assertEquals(new Simple("PONG"), c.send("PING"));
+            assertEquals("hello", c.send("PING", "hello"));
+            assertEquals(new Simple("OK"), c.send("CLIENT", "SETINFO", "lib-name", "redis-cli"));
+            Object hello = c.send("HELLO");
+            assertTrue(hello instanceof List<?> list && list.size() == 14, String.valueOf(hello));
+            Object hello3 = c.send("HELLO", "3");
+            assertTrue(hello3 instanceof List<?> list && list.size() == 14, String.valueOf(hello3));
+            assertEquals(new Simple("OK"), c.send("SELECT", "0"));
+            assertTrue(c.send("SELECT", "1") instanceof RespError);
+        }
+    }
+
+    @Test
+    @Order(2)
+    void stringAndKeyCommandsWithExpiry() throws Exception {
+        try (RespClient c = client()) {
+            assertEquals(new Simple("OK"), c.send("SET", "it:k", "v1"));
+            assertEquals("v1", c.send("GET", "it:k"));
+            assertEquals(new Simple("OK"), c.send("MSET", "it:m1", "a", "it:m2", "b"));
+            assertEquals(java.util.Arrays.asList("a", null, "b"), c.send("MGET", "it:m1", "it:missing", "it:m2"));
+            assertEquals(4L, c.send("APPEND", "it:k", "xy"));
+            assertEquals("v1xy", c.send("GET", "it:k"));
+            assertEquals(4L, c.send("STRLEN", "it:k"));
+            assertEquals(5L, c.send("INCRBY", "it:n", "5"));
+            assertEquals(3L, c.send("DECRBY", "it:n", "2"));
+            assertEquals(1L, c.send("EXISTS", "it:k", "it:missing"));
+            c.send("SET", "it:other", "z");
+            Object keys = c.send("KEYS", "it:*");
+            assertTrue(keys instanceof List<?> list && list.contains("it:k"), String.valueOf(keys));
+
+            // SET options
+            assertEquals(new Simple("OK"), c.send("SET", "it:opt", "a", "PX", "60000"));
+            long pttl = (Long) c.send("PTTL", "it:opt");
+            assertTrue(pttl > 0 && pttl <= 60000, "pttl=" + pttl);
+            assertNull(c.send("SET", "it:opt", "b", "NX"));
+            assertEquals("a", c.send("SET", "it:opt", "b", "XX", "GET"));
+            assertEquals("b", c.send("GET", "it:opt"));
+
+            // expiry lifecycle on a string and on a list
+            assertEquals(1L, c.send("PEXPIRE", "it:k", "60000"));
+            assertEquals(1L, c.send("PERSIST", "it:k"));
+            assertEquals(0L, c.send("PERSIST", "it:k"));
+            assertEquals(1L, c.send("LPUSH", "it:list", "x"));
+            assertEquals(1L, c.send("PEXPIRE", "it:list", "80"));
+            Thread.sleep(200);
+            assertEquals(0L, c.send("LLEN", "it:list"));
+            assertEquals(new Simple("none"), c.send("TYPE", "it:list"));
+            assertEquals(-2L, c.send("TTL", "it:list"));
+        }
+    }
+
+    @Test
+    @Order(3)
+    void transactionsAndPubSub() throws Exception {
+        try (RespClient c = client()) {
+            assertEquals(new Simple("OK"), c.send("MULTI"));
+            assertEquals(new Simple("QUEUED"), c.send("SET", "it:tx", "1"));
+            assertEquals(new Simple("QUEUED"), c.send("INCR", "it:tx2"));
+            Object exec = c.send("EXEC");
+            assertTrue(exec instanceof List<?> list && list.size() == 2, String.valueOf(exec));
+            assertEquals("1", c.send("GET", "it:tx"));
+        }
+
+        try (RespClient sub = client(); RespClient pub = client()) {
+            Object subscribed = sub.send("SUBSCRIBE", "it:chan");
+            assertTrue(subscribed instanceof List<?>, String.valueOf(subscribed));
+            assertEquals(1L, pub.send("PUBLISH", "it:chan", "hello"));
+            Object message = sub.readReply();
+            assertTrue(message instanceof List<?> list && list.contains("hello"), String.valueOf(message));
+        }
+    }
+
+    @Test
+    @Order(4)
+    void flushAllEmptiesDatabase() throws Exception {
+        try (RespClient c = client()) {
+            assertEquals(new Simple("OK"), c.send("FLUSHALL"));
+            assertEquals(0L, c.send("EXISTS", "it:k"));
+            assertEquals(List.of(), c.send("KEYS", "*"));
+        }
+    }
+
+    @Test
+    @Order(5)
+    void restartRestoresFromPersistence() throws Exception {
+        try (RespClient c = client()) {
+            c.send("FLUSHALL");
+            assertEquals(new Simple("OK"), c.send("SET", "it:persist", "survives"));
+            assertEquals(2L, c.send("LPUSH", "it:persist-list", "a", "b"));
+        }
+        Thread.sleep(1500); // AOF everysec flush window
+        stop(master);
+        assertTrue(Files.exists(dataDir.resolve("dump.rdb")),
+                "SIGTERM shutdown hook should have written dump.rdb");
+
+        master = startServer(port, dataDir, null);
+        try (RespClient c = client()) {
+            assertEquals("survives", c.send("GET", "it:persist"));
+            assertEquals(2L, c.send("LLEN", "it:persist-list"));
+        }
+    }
+
+    @Test
+    @Order(6)
+    void replicationPropagatesWrites() throws Exception {
+        Path masterDir = Files.createTempDirectory("redis-it-repl-master");
+        Path replicaDir = Files.createTempDirectory("redis-it-repl-replica");
+        int masterPort = freePort();
+        int replicaPort = freePort();
+        Process replMaster = startServer(masterPort, masterDir, null);
+        Process replReplica = startServer(replicaPort, replicaDir, masterPort);
+        try {
+            try (RespClient m = new RespClient(masterPort)) {
+                assertEquals(new Simple("OK"), m.send("SET", "repl:k", "v"));
+                assertEquals(5L, m.send("INCRBY", "repl:n", "5"));
+            }
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            Object value = null;
+            Object counter = null;
+            while (System.nanoTime() < deadline) {
+                try (RespClient r = new RespClient(replicaPort)) {
+                    value = r.send("GET", "repl:k");
+                    counter = r.send("GET", "repl:n");
+                }
+                if ("v".equals(value) && "5".equals(counter)) break;
+                Thread.sleep(100);
+            }
+            assertEquals("v", value);
+            assertEquals("5", counter);
+        } finally {
+            stop(replReplica);
+            stop(replMaster);
+        }
+    }
+}

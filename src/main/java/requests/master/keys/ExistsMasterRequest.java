@@ -1,0 +1,29 @@
+package requests.master.keys;
+
+import repository.RepositoryManager;
+import repository.Storage;
+import requests.AbstractRequest;
+import requests.model.Command;
+import requests.model.Response;
+import util.RespSerializer;
+
+import java.util.List;
+
+public class ExistsMasterRequest extends AbstractRequest {
+    private final List<String> keys;
+
+    public ExistsMasterRequest(List<String> keys) {
+        super(Command.EXISTS);
+        this.keys = keys;
+    }
+
+    @Override
+    public Response doExecute() {
+        Storage<String, String> storage = RepositoryManager.getInstance();
+        int count = 0;
+        for (String key : keys) {
+            if (storage.exists(key)) count++;
+        }
+        return new Response(RespSerializer.asInteger(count));
+    }
+}

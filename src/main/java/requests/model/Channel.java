@@ -44,6 +44,10 @@ public class Channel implements Subject {
                 observer.update(message);
             } catch (IOException e) {
                 log.error("Message delivery failed for observer on channel {}", name, e);
+                observers.remove(observer);
+                if (observer instanceof Client client) {
+                    client.unsubscribeChannel(this);
+                }
             }
         }
     }

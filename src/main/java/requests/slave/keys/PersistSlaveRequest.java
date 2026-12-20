@@ -1,0 +1,24 @@
+package requests.slave.keys;
+
+import repository.RepositoryManager;
+import requests.Request;
+import requests.model.Client;
+import requests.model.Command;
+
+public class PersistSlaveRequest implements Request {
+    private final String key;
+
+    public PersistSlaveRequest(String key) {
+        this.key = key;
+    }
+
+    @Override
+    public Command getCommand() {
+        return Command.PERSIST;
+    }
+
+    @Override
+    public void execute(Client client) {
+        RepositoryManager.getInstance().persist(key);
+    }
+}

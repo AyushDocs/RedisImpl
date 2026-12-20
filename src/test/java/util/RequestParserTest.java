@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import requests.Request;
+import requests.AuthRequest;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -61,6 +62,15 @@ class RequestParserTest {
 
         assertThrows(IOException.class,
                 () -> RequestParser.parseRequests(requestBuffer(invalidInput), conf));
+    }
+
+    @Test
+    void parsesAuthRequest() throws IOException {
+        List<Request> requests = RequestParser.parseRequests(
+                requestBuffer("*2\r\n$4\r\nAUTH\r\n$6\r\nsecret\r\n"), conf);
+
+        assertEquals(1, requests.size());
+        assertInstanceOf(AuthRequest.class, requests.get(0));
     }
 
     private ByteBuffer requestBuffer(String input) {

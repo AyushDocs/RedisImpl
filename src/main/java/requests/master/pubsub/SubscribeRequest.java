@@ -26,8 +26,6 @@ public class SubscribeRequest implements Request {
 
     @Override
     public void execute(Client client) throws IOException {
-        client.startSubscription();
-
         PubSubManager.getInstance().subscribe(channelName, client);
 
         Response response = new Response(RespSerializer.asArray(

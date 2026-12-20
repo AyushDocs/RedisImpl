@@ -31,6 +31,14 @@ public class MasterServer extends Server {
                 RdbPersistenceHandler.loadIfPresent(RepositoryManager.getInstance());
             }
             persistenceReady = true;
+            // SIGTERM (docker stop) never unwinds run(), so save RDB from a shutdown hook.
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                try {
+                    RdbPersistenceHandler.save(RepositoryManager.getInstance());
+                } catch (IOException e) {
+                    log.error("RDB persistence failed during shutdown.", e);
+                }
+            }, "redis-rdb-shutdown"));
             EventLoop.getInstance().start();
         } catch (IOException e) {
             log.error("Exception while running redis master server.", e);

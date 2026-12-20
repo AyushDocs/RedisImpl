@@ -13,8 +13,14 @@ import requests.slave.hashes.HSetSlaveRequest;
 import requests.slave.lists.LPopSlaveRequest;
 import requests.slave.lists.LPushSlaveRequest;
 import requests.slave.lists.RPushSlaveRequest;
+import requests.slave.keys.ExpireSlaveRequest;
+import requests.slave.keys.FlushSlaveRequest;
+import requests.slave.keys.PersistSlaveRequest;
+import requests.slave.strings.AppendSlaveRequest;
 import requests.slave.strings.DelSlaveRequest;
+import requests.slave.strings.IncrBySlaveRequest;
 import requests.slave.strings.IncrSlaveRequest;
+import requests.slave.strings.MSetSlaveRequest;
 import requests.slave.strings.SetSlaveRequest;
 import requests.slave.zsets.ZAddSlaveRequest;
 import requests.slave.zsets.ZRemSlaveRequest;
@@ -40,9 +46,22 @@ public final class AOFRequestFactory {
     private static Map<Command, RequestCreator> buildRegistry() {
         Map<Command, RequestCreator> map = new HashMap<>();
         map.put(Command.SET, items -> new SetSlaveRequest(items.get(1), items.get(2),
-                items.size() == 2 ? null : Long.parseLong(items.get(3))));
+                items.size() == 3 ? null : Long.parseLong(items.get(3))));
         map.put(Command.DEL, items -> new DelSlaveRequest(items.subList(1, items.size())));
         map.put(Command.INCR, items -> new IncrSlaveRequest(items.get(1)));
+        map.put(Command.INCRBY, items -> new IncrBySlaveRequest(items.get(1),
+                Long.parseLong(items.get(2)), Command.INCRBY));
+        map.put(Command.DECRBY, items -> new IncrBySlaveRequest(items.get(1),
+                -Long.parseLong(items.get(2)), Command.DECRBY));
+        map.put(Command.APPEND, items -> new AppendSlaveRequest(items.get(1), items.get(2)));
+        map.put(Command.MSET, items -> new MSetSlaveRequest(items.subList(1, items.size())));
+        map.put(Command.EXPIRE, items -> new ExpireSlaveRequest(items.get(1),
+                Long.parseLong(items.get(2)), Command.EXPIRE));
+        map.put(Command.PEXPIRE, items -> new ExpireSlaveRequest(items.get(1),
+                Long.parseLong(items.get(2)), Command.PEXPIRE));
+        map.put(Command.PERSIST, items -> new PersistSlaveRequest(items.get(1)));
+        map.put(Command.FLUSHALL, items -> new FlushSlaveRequest(Command.FLUSHALL));
+        map.put(Command.FLUSHDB, items -> new FlushSlaveRequest(Command.FLUSHDB));
         map.put(Command.RPUSH, items -> new RPushSlaveRequest(items.get(1),
                 items.subList(2, items.size())));
         map.put(Command.LPUSH, items -> new LPushSlaveRequest(items.get(1),

@@ -18,6 +18,10 @@ public abstract class RequestDecorator implements Request {
         this.delegate = delegate;
     }
 
+    public Request getDelegate() {
+        return delegate;
+    }
+
     @Override
     public Command getCommand() {
         return delegate.getCommand();

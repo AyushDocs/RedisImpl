@@ -15,6 +15,10 @@ public class ErrorConstants {
 
     public static final String ERROR_INVALID_COMMAND_SUBSCRIBED_MODE = "-ERR Can't execute '%s': only (P|S)SUBSCRIBE / (P|S)UNSUBSCRIBE / PING / QUIT / RESET are allowed in this context\r\n";
 
+    public static final String ERROR_WRONG_TYPE = "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n";
+    public static final String ERROR_INVALID_EXPIRE_TIME = "-ERR invalid expire time in '%s' command\r\n";
+    public static final String ERROR_DB_INDEX_OUT_OF_RANGE = "-ERR DB index is out of range\r\n";
+
     public static final String ERROR_INVALID_COORDINATES = "-ERR invalid longitude,latitude pair %s,%s\r\n";
 
     // Private constructor to prevent instantiations

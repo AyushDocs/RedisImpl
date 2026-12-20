@@ -1,9 +1,15 @@
 # AyushDocs/RedisImpl
 
+![CI](https://github.com/AyushDocs/RedisImpl/actions/workflows/ci.yml/badge.svg)
+
 A lightweight **Redis re-implementation in Java**, built to understand the internals of Redis such as event loops, data structures, persistence, and replication.
 
 ## Overview
 This project implements core Redis functionality from scratch, focusing on performance, networking, and system design concepts behind an in-memory data store.
+
+> **Project endpoint (frozen):** stable résumé-ready `v1.0.0-resume` — see
+> [PROJECT_ENDPOINT.md](PROJECT_ENDPOINT.md). No new features beyond that
+> definition of done until it is tagged.
 
 ## Features
 - **Non-blocking Event Loop** with I/O multiplexing  
@@ -27,6 +33,99 @@ of a non-empty AOF and `dump.rdb` is used; `DATA_DIR` defaults to `./data`. The
 master also sends its current supported RDB snapshot during full replication
 sync.
 
+When `REDIS_PASSWORD` is set, clients must authenticate with `AUTH <password>`
+before issuing other commands. The password is shared by master and replica
+processes; replicas use it during the replication handshake. If it is unset or
+empty, authentication is disabled. Authentication compares passwords without
+early-exit string comparison. The protocol is not encrypted, so use this only
+on trusted networks unless transport encryption is provided externally.
+
+The request pipeline can apply a fixed-window rate limit per client
+connection, but it is **disabled by default**. Set
+`REDIS_RATE_LIMIT_MAX_REQUESTS` to a positive integer to allow at most that
+many requests per connection per second; rejected requests receive a RESP
+error and the quota resets at the next one-second window.
+
+Pub/sub is transient: messages are delivered only to clients subscribed at
+publish time, are not retained, and are routed by exact channel name (no
+pattern matching or message filters). Disconnected clients are detached from
+all channels.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C[redis-cli / any RESP client] --> EL[EventLoop<br/>Java NIO selector, single-threaded]
+    EL --> CH[RequestHandlerChain<br/>Auth → RateLimit → Logging → Validation → Execution]
+    CH --> F[Master / Slave / Subscriber<br/>RequestFactory registries]
+    F --> CMD[Command request objects]
+    CMD --> ST[InMemoryStorage<br/>strings · lists · hashes · zsets · streams + expiry]
+    CMD -->|writes| AOF[AOF append]
+    CMD -->|writes| HA[MasterReplicationHandler]
+    HA -->|PSYNC + RDB snapshot, then stream| REPL[Replica]
+    REPL -->|replicated apply| ST2[Replica storage]
+    SV[Periodic sweep in EventLoop] --> ST
+    SD[Shutdown hook] --> RDB[RDB save on SIGTERM]
+    ST -.->|startup: newer of AOF / dump.rdb| MASTER
+```
+
+## Supported commands
+
+| Group | Commands |
+| --- | --- |
+| Connection | `AUTH` `CLIENT` (stub) `HELLO` `SELECT` (DB 0 only) `QUIT` `PING` `ECHO` `COMMAND` `INFO` |
+| Keys | `DEL` `EXISTS` `KEYS` `TYPE` `FLUSHALL` `FLUSHDB` `TTL` `PTTL` `EXPIRE` `PEXPIRE` `PERSIST` |
+| Strings | `SET` (PX/EX/NX/XX/GET/KEEPTTL) `GET` `MGET` `MSET` `INCR` `INCRBY` `DECRBY` `APPEND` `STRLEN` |
+| Lists | `LPUSH` `RPUSH` `LPOP` `LRANGE` `LLEN` `BLPOP` |
+| Hashes | `HSET` `HSETNX` `HGET` `HMGET` `HGETALL` `HKEYS` `HVALS` `HEXISTS` `HLEN` `HDEL` `HINCRBY` |
+| Sorted sets | `ZADD` `ZREM` `ZRANK` `ZCARD` `ZSCORE` `ZRANGE` |
+| Streams | `XADD` `XRANGE` `XREAD` |
+| Geo | `GEOADD` `GEOPOS` `GEODIST` |
+| Pub/Sub | `SUBSCRIBE` `UNSUBSCRIBE` `PUBLISH` |
+| Transactions | `MULTI` `EXEC` `DISCARD` |
+| Replication | `REPLCONF` `PSYNC` |
+
+Expiry (`EXPIRE`/`PEXPIRE`/`TTL`/`PTTL`/`PERSIST`, plus `SET` PX/EX) works for
+every data type, enforced lazily on access and by a periodic sweep in the
+event loop.
+
+## Limitations
+
+- DB 0 only (`SELECT` rejects other indexes); `KEYS` is an O(n) scan (no `SCAN`).
+- RDB: versions 5–11, strings/lists/hashes/sorted sets only — stream data and
+  non-string-type expiries are not preserved in snapshots; other encodings are
+  rejected loudly instead of being silently dropped.
+- No pattern pub/sub (`PSUBSCRIBE`), no stream consumer groups, no Lua, no ACL/TLS:
+  `AUTH` is a single shared plaintext password for trusted networks only.
+- Single-threaded event loop: one slow/blocking operation stalls all clients,
+  and there is no eviction/`maxmemory` policy.
+
+## Benchmark
+
+Start the server, then run `python3 scripts/benchmark.py`. It uses a Python 3 RESP
+client (not `redis-benchmark`) to measure loopback PING and mixed SET/GET
+throughput and client-side RTT. Each connection sends one command and waits for
+its reply before sending the next; there is no pipelining. Defaults are 16
+concurrent clients, 80 requests per client per round, and 3 rounds per
+invocation. That is 3,840 measured commands per workload per invocation.
+`REDIS_PASSWORD` is used when set. SET/GET writes and deletes temporary keys,
+though AOF may retain the benchmark commands.
+
+Recorded local results from six invocations (18 rounds per workload):
+
+| Workload | Median of six invocation medians | Range of invocation medians |
+| --- | ---: | ---: |
+| PING | 12,866 ops/s | 9,850–19,002 ops/s |
+| SET+GET | 10,565 ops/s | 7,143–16,214 ops/s |
+
+The median of the six reported p95 RTTs was 3.56 ms for PING and 3.82 ms for
+SET+GET. The throughput range shows notable run-to-run variation; these are
+local measurements, not a comparison with Redis.
+
+Environment: Intel Core i7-10510U @ 1.80 GHz (8 logical CPUs), Linux
+7.0.0-44-generic x86_64, OpenJDK 25.0.5.1, and Python 3.12.3. These numbers
+predate disabling the default rate limit — re-run locally for current figures.
+
 ## Tech Stack
 - **Language:** Java  
 - **Build Tool:** Maven  
@@ -36,28 +135,46 @@ sync.
 
 ## Getting Started
 
-### 1. Clone the Repository
+Prerequisites: Java 21 and Maven (or Docker).
+
+### Option A: Docker Compose (30-second demo)
 ```bash
 git clone https://github.com/AyushDocs/RedisImpl.git
+cd RedisImpl
 
-cd redis-clone
-
-mvn clean package
-
-java -jar target/redis-clone.jar
-
-docker build -t redis-clone .
-docker run -p 6379:6379 redis-clone
-
-docker-compose up
+docker compose up -d --build
+redis-cli -p 6379 PING          # PONG
+redis-cli -p 6379 SET user:1 Alice
+redis-cli -p 6379 GET user:1    # Alice
+redis-cli -p 6380 GET user:1    # Alice (replica, after propagation)
+docker compose down
 ```
 
-### 2. Example Usage
+Run a single master only with `docker build -t redis-clone .` and
+`docker run -p 6379:6379 redis-clone`. Set `REDIS_PASSWORD` in the
+environment to enable `AUTH`; `DATA_DIR` defaults to `/data` in containers
+and `./data` locally.
+
+### Option B: Local jar
+```bash
+mvn clean package
+java -jar target/redis-1.0-SNAPSHOT.jar --port 6379
+# replica: java -jar target/redis-1.0-SNAPSHOT.jar --port 6380 --replicaof "127.0.0.1 6379"
+```
+
+### Tests
+```bash
+mvn test   # unit tests + socket-level integration tests (persistence, replication, pub/sub)
+```
+
+### Example Usage
 ```bash
 redis-cli -p 6379
 
 SET user:1 Alice
 GET user:1
+SET session:1 abc EX 60
+TTL session:1
 
 LPUSH tasks "build redis clone"
 HSET profile name Alice age 24

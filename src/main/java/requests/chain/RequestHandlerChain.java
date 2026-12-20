@@ -25,8 +25,8 @@ public class RequestHandlerChain {
     private final RequestHandler head;
 
     public RequestHandlerChain() {
-        RequestHandler auth = new AuthHandler();
-        RequestHandler rateLimit = new RateLimitHandler();
+        RateLimitHandler rateLimit = new RateLimitHandler();
+        RequestHandler auth = new AuthHandler(System.getenv("REDIS_PASSWORD"), rateLimit);
         RequestHandler logging = new LoggingHandler();
         RequestHandler validation = new ValidationHandler();
         RequestHandler execution = new ExecutionHandler();

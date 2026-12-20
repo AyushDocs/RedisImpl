@@ -1,6 +1,7 @@
 package requests.master.pubsub;
 
 import requests.PingRequest;
+import requests.QuitRequest;
 import requests.Request;
 import requests.RequestCreator;
 import requests.UnsupportedRequest;
@@ -28,9 +29,7 @@ public final class SubscriberRequestFactory {
         Map<Command, RequestCreator> map = new HashMap<>();
         map.put(Command.SUBSCRIBE, items -> new SubscribeRequest(items.get(1)));
         map.put(Command.UNSUBSCRIBE, items -> new UnsubscribeRequest(items.get(1)));
-        map.put(Command.PSUBSCRIBE, items -> new PingRequest());
-        map.put(Command.PUNSUBSCRIBE, items -> new PingRequest());
-        map.put(Command.QUIT, items -> new PingRequest());
+        map.put(Command.QUIT, items -> new QuitRequest());
         map.put(Command.PING, items -> new PingRequest());
         return Map.copyOf(map);
     }

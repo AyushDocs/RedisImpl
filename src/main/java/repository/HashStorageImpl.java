@@ -35,6 +35,7 @@ public class HashStorageImpl<K, V> implements HashStorage<K, V> {
 
         if (map == null) {
             map = new LinkedHashMap<>();
+            hashesMap.put(hashKey, map);
         }
         map.put(field, value);
 
@@ -98,6 +99,9 @@ public class HashStorageImpl<K, V> implements HashStorage<K, V> {
             }
         }
 
+        if (map.isEmpty()) {
+            hashesMap.remove(hashKey);
+        }
         return count;
     }
 

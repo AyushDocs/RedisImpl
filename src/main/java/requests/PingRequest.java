@@ -12,7 +12,14 @@ import static conf.constants.Constants.PONG;
 import static util.RespConstants.PONG_SIMPLE_STRING;
 
 public class PingRequest implements Request {
+    private final String message;
+
     public PingRequest() {
+        this(null);
+    }
+
+    public PingRequest(String message) {
+        this.message = message;
     }
 
     @Override
@@ -24,9 +31,11 @@ public class PingRequest implements Request {
     public void execute(Client client) throws IOException {
         Response response;
         if (client.inSubscribedMode()) {
-            response = new Response(RespSerializer.asArray(List.of(PONG, "")));
-        } else {
+            response = new Response(RespSerializer.asArray(List.of(PONG, message == null ? "" : message)));
+        } else if (message == null) {
             response = new Response(PONG_SIMPLE_STRING);
+        } else {
+            response = new Response(RespSerializer.asBulkString(message));
         }
 
         client.write(response.getResponse());

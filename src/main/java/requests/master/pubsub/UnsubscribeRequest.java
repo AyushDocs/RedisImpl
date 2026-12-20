@@ -26,8 +26,6 @@ public class UnsubscribeRequest implements Request {
 
     @Override
     public void execute(Client client) throws IOException {
-        client.startSubscription();
-
         PubSubManager.getInstance().unsubscribe(channelName, client);
 
         Response response = new Response(RespSerializer.asArray(

@@ -86,6 +86,15 @@ public class SlaveReplicationHandler extends Thread {
     }
 
     private void initiateHandshake(Client client) throws IOException {
+        String password = System.getenv("REDIS_PASSWORD");
+        if (password != null && !password.isEmpty()) {
+            String auth = RespSerializer.asArray(List.of("AUTH", password));
+            client.write(auth.getBytes(StandardCharsets.UTF_8));
+            if (!OK_SIMPLE_STRING.equals(readLine(client))) {
+                throw new IOException("Handshake with master failed, expected OK for AUTH");
+            }
+        }
+
         // Max of length of (PONG, OK, FULL_RESYNC)
         // Send PING
         String PING = RespSerializer.asArray(List.of("PING"));
@@ -130,7 +139,7 @@ public class SlaveReplicationHandler extends Thread {
     private void receiveRdbFile(Client client) throws IOException {
         String header = readLine(client);
         if (!header.startsWith("$")) {
-            throw new IOException("Expected an RDB bulk-string header");
+            throw new IOException("Expected an RDB bulk-string header, got: " + header.replace("\r", "\\r").replace("\n", "\\n"));
         }
 
         int length;

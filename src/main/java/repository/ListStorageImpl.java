@@ -43,6 +43,9 @@ public class ListStorageImpl<K, V> implements ListStorage<K, V> {
         for (int i = 0; i < count; i++) {
             poppedElements.add(list.remove(0));
         }
+        if (list.isEmpty()) {
+            listsMap.remove(listKey);
+        }
         return poppedElements;
     }
 

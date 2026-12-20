@@ -35,7 +35,8 @@ public class PSyncMasterRequest extends AbstractRequest {
 
     @Override
     public void postExecute(Client client) throws IOException {
-        byte[] header = (DOLLAR + rdbBytes.length + CRLF).getBytes(StandardCharsets.UTF_8);
+        // NOTE: DOLLAR + int would be numeric char addition, not concatenation.
+        byte[] header = (DOLLAR.toString() + rdbBytes.length + CRLF).getBytes(StandardCharsets.UTF_8);
 
         byte[] data = new byte[header.length + rdbBytes.length];
         System.arraycopy(header, 0, data, 0, header.length);

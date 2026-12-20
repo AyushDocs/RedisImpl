@@ -29,8 +29,11 @@ public class RespSerializer {
     }
 
     public static String asInteger(Integer value) {
-        String sign = value < 0 ? "-" : "";
-        return COLON + sign + value + CRLF;
+        return asInteger(value.longValue());
+    }
+
+    public static String asInteger(long value) {
+        return COLON.toString() + value + CRLF;
     }
 
     public static String asArray(List<String> elements) {
