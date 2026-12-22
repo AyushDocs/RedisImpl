@@ -9,9 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * An immutable memento of an {@link InMemoryStorage} state.
- */
 public final class StorageSnapshot<K, V> {
     private final Map<K, Pair<V, Long>> stringValues;
     private final Map<K, List<V>> lists;

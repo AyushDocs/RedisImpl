@@ -67,8 +67,32 @@ class RdbCodecTest {
         byte[] rdb = RdbCodec.encode(storage.saveSnapshot());
         rdb[rdb.length - 9] ^= 1;
         assertThrows(IOException.class, () -> RdbCodec.decode(rdb));
+    }
 
+    @Test
+    void roundTripsStreamsAndNonStringExpiries() throws IOException {
+        InMemoryStorage<String, String> storage = new InMemoryStorage<>();
+        storage.rPush("list", List.of("one", "two"));
+        storage.expire("list", 60_000L);
+        storage.hSet("hash", List.of(new Pair<>("field", "value")));
+        storage.expire("hash", 61_000L);
+        storage.zAdd("sorted", "member", 1.5);
+        storage.expire("sorted", 62_000L);
         storage.xAdd("stream", "1-0", List.of(new Pair<>("field", "value")));
-        assertThrows(IOException.class, () -> RdbCodec.encode(storage.saveSnapshot()));
+        storage.expire("stream", 63_000L);
+
+        InMemoryStorage<String, String> restored = new InMemoryStorage<>();
+        restored.restoreSnapshot(RdbCodec.decode(RdbCodec.encode(storage.saveSnapshot())));
+
+        assertEquals(List.of("one", "two"), restored.lRange("list", 0, -1));
+        assertEquals("value", restored.hGet("hash", "field").orElseThrow());
+        assertEquals(1.5, restored.zScore("sorted", "member"), 0.0001);
+        assertEquals(1, restored.xRange("stream", "-", "+").size());
+        assertEquals("value", restored.xRange("stream", "-", "+").get(0)
+                .getKeysAndValues().get(0).getValue());
+        assertTrue(restored.expiryAtMillis("list") != null);
+        assertTrue(restored.expiryAtMillis("hash") != null);
+        assertTrue(restored.expiryAtMillis("sorted") != null);
+        assertTrue(restored.expiryAtMillis("stream") != null);
     }
 }

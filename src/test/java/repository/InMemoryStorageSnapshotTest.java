@@ -41,4 +41,27 @@ class InMemoryStorageSnapshotTest {
         assertEquals(List.of("before"), storage.lRange("list", 0, -1));
         assertEquals("before", storage.hGet("hash", "field").orElseThrow());
     }
+
+    @Test
+    void restoresExpiriesAcrossEveryStorageType() {
+        InMemoryStorage<String, String> storage = new InMemoryStorage<>();
+        storage.rPush("list", List.of("value"));
+        storage.hSet("hash", List.of(new Pair<>("field", "value")));
+        storage.xAdd("stream", "1-0", List.of(new Pair<>("field", "value")));
+        storage.zAdd("sorted", "member", 1.0);
+
+        storage.expire("list", 60_000L);
+        storage.expire("hash", 61_000L);
+        storage.expire("stream", 62_000L);
+        storage.expire("sorted", 63_000L);
+
+        StorageSnapshot<String, String> snapshot = storage.saveSnapshot();
+        InMemoryStorage<String, String> restored = new InMemoryStorage<>();
+        restored.restoreSnapshot(snapshot);
+
+        assertEquals(storage.expiryAtMillis("list"), restored.expiryAtMillis("list"));
+        assertEquals(storage.expiryAtMillis("hash"), restored.expiryAtMillis("hash"));
+        assertEquals(storage.expiryAtMillis("stream"), restored.expiryAtMillis("stream"));
+        assertEquals(storage.expiryAtMillis("sorted"), restored.expiryAtMillis("sorted"));
+    }
 }

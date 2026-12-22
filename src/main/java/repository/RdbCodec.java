@@ -15,9 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Reads and writes an RDB-style format for strings, lists, hashes, streams, and sorted sets.
- */
 public final class RdbCodec {
     private static final byte[] MAGIC = "REDIS".getBytes(StandardCharsets.US_ASCII);
     private static final int RDB_VERSION = 11;
