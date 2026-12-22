@@ -2,6 +2,7 @@ package requests.master.strings;
 
 import repository.RepositoryManager;
 import repository.Storage;
+import repository.ValueType;
 import requests.AbstractRequest;
 import requests.model.Client;
 import requests.model.Command;
@@ -21,7 +22,7 @@ public class AppendMasterRequest extends AbstractRequest {
     private boolean success;
 
     public AppendMasterRequest(String key, String value) {
-        super(Command.APPEND);
+        super(Command.of("APPEND"));
         this.key = key;
         this.value = value;
     }
@@ -29,7 +30,7 @@ public class AppendMasterRequest extends AbstractRequest {
     @Override
     public Response doExecute() {
         Storage<String, String> storage = RepositoryManager.getInstance();
-        if (storage.exists(key) && !"string".equals(storage.typeOf(key))) {
+        if (storage.exists(key) && storage.typeOf(key) != ValueType.STRING) {
             return new Response(ERROR_WRONG_TYPE);
         }
         String updated = storage.get(key).orElse("") + value;

@@ -8,7 +8,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Expiry/type/keys behaviour on an isolated InMemoryStorage instance. */
 class InMemoryStorageExpiryTest {
     private InMemoryStorage<String, String> storage;
 
@@ -25,12 +24,12 @@ class InMemoryStorageExpiryTest {
         storage.zAdd("z", "m", 1.0);
         storage.xAdd("x", "*", List.of(new Pair<>("f", "v")));
 
-        assertEquals("string", storage.typeOf("s"));
-        assertEquals("list", storage.typeOf("l"));
-        assertEquals("hash", storage.typeOf("h"));
-        assertEquals("zset", storage.typeOf("z"));
-        assertEquals("stream", storage.typeOf("x"));
-        assertEquals("none", storage.typeOf("missing"));
+        assertEquals(ValueType.STRING, storage.typeOf("s"));
+        assertEquals(ValueType.LIST, storage.typeOf("l"));
+        assertEquals(ValueType.HASH, storage.typeOf("h"));
+        assertEquals(ValueType.ZSET, storage.typeOf("z"));
+        assertEquals(ValueType.STREAM, storage.typeOf("x"));
+        assertEquals(ValueType.NONE, storage.typeOf("missing"));
 
         for (String key : List.of("s", "l", "h", "z", "x")) {
             assertTrue(storage.expire(key, 30), key);
@@ -39,7 +38,7 @@ class InMemoryStorageExpiryTest {
 
         for (String key : List.of("s", "l", "h", "z", "x")) {
             assertFalse(storage.exists(key), key);
-            assertEquals("none", storage.typeOf(key), key);
+            assertEquals(ValueType.NONE, storage.typeOf(key), key);
         }
         assertEquals(0, storage.keys().size());
     }

@@ -2,6 +2,7 @@ package requests.master.strings;
 
 import repository.RepositoryManager;
 import repository.Storage;
+import repository.ValueType;
 import requests.AbstractRequest;
 import requests.model.Client;
 import requests.model.Command;
@@ -34,7 +35,7 @@ public class SetMasterRequest extends AbstractRequest {
 
     public SetMasterRequest(String key, String value, Long timeToExpireInMillis,
                             boolean nx, boolean xx, boolean getOld, boolean keepTtl) {
-        super(Command.SET);
+        super(Command.of("SET"));
         this.key = key;
         this.value = value;
         this.timeToExpireInMillis = timeToExpireInMillis;
@@ -48,7 +49,7 @@ public class SetMasterRequest extends AbstractRequest {
     public Response doExecute() {
         Storage<String, String> storage = RepositoryManager.getInstance();
         boolean exists = storage.exists(key);
-        Optional<String> oldValue = "string".equals(storage.typeOf(key)) ? storage.get(key) : Optional.empty();
+        Optional<String> oldValue = storage.typeOf(key) == ValueType.STRING ? storage.get(key) : Optional.empty();
 
         if (nx && exists) {
             return new Response(getOld ? RespSerializer.asBulkString(oldValue.orElse(null)) : NULL_BULK_STRING);

@@ -1,17 +1,13 @@
 package repository;
 
-import ds.Entry;
-import ds.Pair;
 import ds.SortedSet;
-import ds.Stream;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class SortedSetStorageImpl<K, V extends Comparable<? super V>> implements StreamAndSortedSetStorage<K, V> {
+public class SortedSetStorageImpl<K, V extends Comparable<? super V>> implements SortedSetStorage<K, V> {
 
     public final Map<K, SortedSet<V>> sortedSetsMap = new ConcurrentHashMap<>();
 
@@ -66,25 +62,5 @@ public class SortedSetStorageImpl<K, V extends Comparable<? super V>> implements
         }
 
         return sortedSetsMap.get(zSetKey).zRange(startIdx, endIdx);
-    }
-
-    @Override
-    public String xAdd(K streamKey, String entryId, List<Pair<K, V>> keysAndValues) {
-        throw new UnsupportedOperationException("Use StreamStorageImpl for stream operations");
-    }
-
-    @Override
-    public List<Entry<K, V>> xRange(K streamKey, String startEntryId, String endEntryId) {
-        throw new UnsupportedOperationException("Use StreamStorageImpl for stream operations");
-    }
-
-    @Override
-    public Map<K, List<Entry<K, V>>> xRead(List<Pair<K, String>> streamKeysAndEntryIds) {
-        throw new UnsupportedOperationException("Use StreamStorageImpl for stream operations");
-    }
-
-    @Override
-    public Optional<Stream<K, V>> getStream(K key) {
-        throw new UnsupportedOperationException("Use StreamStorageImpl for stream operations");
     }
 }

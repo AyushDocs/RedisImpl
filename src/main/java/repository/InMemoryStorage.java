@@ -24,7 +24,6 @@ public class InMemoryStorage<K, V extends Comparable<? super V>> implements Stor
     private final StreamStorageImpl<K, V> streamStorage = new StreamStorageImpl<>();
     private final SortedSetStorageImpl<K, V> sortedSetStorage = new SortedSetStorageImpl<>();
 
-    /** Absolute expiry (epoch millis) per key, for every type. String keys mirror it in their Pair. */
     private final Map<K, Long> expiryMap = new ConcurrentHashMap<>();
 
     public final Map<K, Stream<K, V>> streamsMap = streamStorage.streamsMap;
@@ -87,14 +86,14 @@ public class InMemoryStorage<K, V extends Comparable<? super V>> implements Stor
     }
 
     @Override
-    public String typeOf(K key) {
+    public ValueType typeOf(K key) {
         purgeIfExpired(key);
-        if (stringStorage.getValuesMap().containsKey(key)) return "string";
-        if (listStorage.getListsMap().containsKey(key)) return "list";
-        if (hashStorage.getHashesMap().containsKey(key)) return "hash";
-        if (sortedSetsMap.containsKey(key)) return "zset";
-        if (streamStorage.streamsMap.containsKey(key)) return "stream";
-        return "none";
+        if (stringStorage.getValuesMap().containsKey(key)) return ValueType.STRING;
+        if (listStorage.getListsMap().containsKey(key)) return ValueType.LIST;
+        if (hashStorage.getHashesMap().containsKey(key)) return ValueType.HASH;
+        if (sortedSetsMap.containsKey(key)) return ValueType.ZSET;
+        if (streamStorage.streamsMap.containsKey(key)) return ValueType.STREAM;
+        return ValueType.NONE;
     }
 
     @Override

@@ -2,6 +2,7 @@ package requests.slave.strings;
 
 import repository.RepositoryManager;
 import repository.Storage;
+import repository.ValueType;
 import requests.Request;
 import requests.model.Client;
 import requests.model.Command;
@@ -14,7 +15,7 @@ public class IncrBySlaveRequest implements Request {
     private final Command command;
 
     public IncrBySlaveRequest(String key, long delta) {
-        this(key, delta, Command.INCRBY);
+        this(key, delta, Command.of("INCRBY"));
     }
 
     public IncrBySlaveRequest(String key, long delta, Command command) {
@@ -31,7 +32,7 @@ public class IncrBySlaveRequest implements Request {
     @Override
     public void execute(Client client) {
         Storage<String, String> storage = RepositoryManager.getInstance();
-        if (storage.exists(key) && !"string".equals(storage.typeOf(key))) return;
+        if (storage.exists(key) && storage.typeOf(key) != ValueType.STRING) return;
         Optional<String> current = storage.get(key);
         try {
             long base = current.isEmpty() ? 0L : Long.parseLong(current.get());

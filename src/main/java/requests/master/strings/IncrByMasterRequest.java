@@ -2,6 +2,7 @@ package requests.master.strings;
 
 import repository.RepositoryManager;
 import repository.Storage;
+import repository.ValueType;
 import requests.AbstractRequest;
 import requests.model.Client;
 import requests.model.Command;
@@ -37,7 +38,7 @@ public class IncrByMasterRequest extends AbstractRequest {
     @Override
     public Response doExecute() {
         Storage<String, String> storage = RepositoryManager.getInstance();
-        if (storage.exists(key) && !"string".equals(storage.typeOf(key))) {
+        if (storage.exists(key) && storage.typeOf(key) != ValueType.STRING) {
             return new Response(ERROR_WRONG_TYPE);
         }
         Optional<String> current = storage.get(key);

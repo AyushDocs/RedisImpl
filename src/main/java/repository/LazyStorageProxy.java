@@ -10,9 +10,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-/**
- * Defers creating the storage implementation until its first operation.
- */
 public final class LazyStorageProxy<K, V extends Comparable<? super V>> implements Storage<K, V> {
 
     private final Supplier<? extends Storage<K, V>> storageFactory;
@@ -192,7 +189,7 @@ public final class LazyStorageProxy<K, V extends Comparable<? super V>> implemen
     }
 
     @Override
-    public String typeOf(K key) {
+    public ValueType typeOf(K key) {
         return delegate().typeOf(key);
     }
 

@@ -10,7 +10,7 @@ import static conf.constants.Constants.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class StreamStorageImpl<K, V> implements StreamAndSortedSetStorage<K, V> {
+public class StreamStorageImpl<K, V> implements StreamStorage<K, V> {
 
     public final Map<K, Stream<K, V>> streamsMap = new ConcurrentHashMap<>();
 
@@ -147,35 +147,5 @@ public class StreamStorageImpl<K, V> implements StreamAndSortedSetStorage<K, V> 
         }
 
         return entryId;
-    }
-
-    @Override
-    public boolean zAdd(K zSetKey, V member, double score) {
-        throw new UnsupportedOperationException("Use SortedSetStorageImpl for sorted set operations");
-    }
-
-    @Override
-    public boolean zRem(K zSetKey, V member) {
-        throw new UnsupportedOperationException("Use SortedSetStorageImpl for sorted set operations");
-    }
-
-    @Override
-    public Integer zRank(K zSetKey, V member) {
-        throw new UnsupportedOperationException("Use SortedSetStorageImpl for sorted set operations");
-    }
-
-    @Override
-    public Integer zCard(K zSetKey) {
-        throw new UnsupportedOperationException("Use SortedSetStorageImpl for sorted set operations");
-    }
-
-    @Override
-    public Double zScore(K zSetKey, V member) {
-        throw new UnsupportedOperationException("Use SortedSetStorageImpl for sorted set operations");
-    }
-
-    @Override
-    public List<V> zRange(K zSetKey, int startIdx, int endIdx) {
-        throw new UnsupportedOperationException("Use SortedSetStorageImpl for sorted set operations");
     }
 }
