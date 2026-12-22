@@ -15,7 +15,7 @@ public class Client implements Observer {
     private final SocketChannel socketChannel;
     private final ByteBuffer buffer;
 
-    private ClientState state = new NormalState();
+    private ClientState state = ClientState.NORMAL;
     private boolean authenticated;
     private long requestWindowStartNanos;
     private int requestsInWindow;
@@ -60,36 +60,70 @@ public class Client implements Observer {
         this.queuedRequests.add(request);
     }
 
-    void setState(ClientState state) {
-        this.state = state;
-    }
-
     void clearQueuedRequests() {
         this.queuedRequests.clear();
     }
 
-    public void blockClient() {
-        state.blockClient(this);
+    public boolean blockClient() {
+        return switch (state) {
+            case NORMAL, TRANSACTION, SUBSCRIBED -> {
+                state = ClientState.BLOCKED;
+                yield true;
+            }
+            case BLOCKED -> true;
+        };
     }
 
-    public void unblockClient() {
-        state.unblockClient(this);
+    public boolean unblockClient() {
+        return switch (state) {
+            case BLOCKED -> {
+                state = ClientState.NORMAL;
+                yield true;
+            }
+            default -> false;
+        };
     }
 
-    public void startTransaction() {
-        state.startTransaction(this);
+    public boolean startTransaction() {
+        return switch (state) {
+            case NORMAL -> {
+                state = ClientState.TRANSACTION;
+                yield true;
+            }
+            default -> false;
+        };
     }
 
-    public void endTransaction() {
-        state.endTransaction(this);
+    public boolean endTransaction() {
+        return switch (state) {
+            case TRANSACTION -> {
+                clearQueuedRequests();
+                state = ClientState.NORMAL;
+                yield true;
+            }
+            default -> false;
+        };
     }
 
-    public void startSubscription() {
-        state.startSubscription(this);
+    public boolean startSubscription() {
+        return switch (state) {
+            case NORMAL -> {
+                state = ClientState.SUBSCRIBED;
+                yield true;
+            }
+            case SUBSCRIBED -> true;
+            default -> false;
+        };
     }
 
-    public void endSubscription() {
-        state.endSubscription(this);
+    public boolean endSubscription() {
+        return switch (state) {
+            case SUBSCRIBED -> {
+                state = ClientState.NORMAL;
+                yield true;
+            }
+            default -> false;
+        };
     }
 
     public void subscribeChannel(Channel channel) {
@@ -139,11 +173,11 @@ public class Client implements Observer {
     }
 
     public boolean inTransaction() {
-        return state.inTransaction(this);
+        return state == ClientState.TRANSACTION;
     }
 
     public boolean inSubscribedMode() {
-        return state.inSubscribedMode(this);
+        return state == ClientState.SUBSCRIBED;
     }
 
     @Override

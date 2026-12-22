@@ -9,6 +9,8 @@ public class ErrorConstants {
 
     public static final String ERROR_EXEC_WITHOUT_MULTI = "-ERR EXEC without MULTI\r\n";
     public static final String ERROR_DISCARD_WITHOUT_MULTI = "-ERR DISCARD without MULTI\r\n";
+    public static final String ERROR_MULTI_NESTED = "-ERR MULTI calls can not be nested\r\n";
+    public static final String ERROR_INVALID_CLIENT_STATE = "-ERR Command is not allowed in the current client state\r\n";
 
     public static final String ERROR_INVALID_STREAM_ENTRY_ID = "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n";
     public static final String ERROR_ZERO_STREAM_ENTRY_ID = "-ERR The ID specified in XADD must be greater than 0-0\r\n";

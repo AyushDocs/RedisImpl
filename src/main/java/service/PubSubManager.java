@@ -28,11 +28,14 @@ public class PubSubManager {
         return channelsMap.computeIfAbsent(channelName, Channel::new);
     }
 
-    public void subscribe(String channelName, Client client) {
+    public boolean subscribe(String channelName, Client client) {
+        if (!client.startSubscription()) {
+            return false;
+        }
         Channel channel = getChannel(channelName);
         channel.attach(client);
         client.subscribeChannel(channel);
-        client.startSubscription();
+        return true;
     }
 
     public void unsubscribe(String channelName, Client client) {

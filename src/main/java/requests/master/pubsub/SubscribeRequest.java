@@ -8,6 +8,7 @@ import service.PubSubManager;
 import util.RespSerializer;
 
 import static conf.constants.Constants.SUBSCRIBE;
+import static conf.constants.ErrorConstants.ERROR_INVALID_CLIENT_STATE;
 
 import java.io.IOException;
 import java.util.List;
@@ -21,12 +22,15 @@ public class SubscribeRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.SUBSCRIBE;
+        return Command.of("SUBSCRIBE");
     }
 
     @Override
     public void execute(Client client) throws IOException {
-        PubSubManager.getInstance().subscribe(channelName, client);
+        if (!PubSubManager.getInstance().subscribe(channelName, client)) {
+            client.write(new Response(ERROR_INVALID_CLIENT_STATE).getResponse());
+            return;
+        }
 
         Response response = new Response(RespSerializer.asArray(
                 List.of(SUBSCRIBE, channelName, String.valueOf(client.getChannels().size())))
