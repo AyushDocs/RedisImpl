@@ -20,7 +20,7 @@ public class HSetNXMasterRequest extends AbstractRequest {
     private final String value;
 
     public HSetNXMasterRequest(String hashKey, String field, String value) {
-        super(Command.HSETNX);
+        super(Command.of("HSETNX"));
         this.hashKey = hashKey;
         this.field = field;
         this.value = value;

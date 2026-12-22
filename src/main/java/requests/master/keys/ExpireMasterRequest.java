@@ -18,7 +18,7 @@ public class ExpireMasterRequest extends AbstractRequest {
     private boolean success;
 
     public ExpireMasterRequest(String key, long delayMillis) {
-        this(key, delayMillis, Command.EXPIRE);
+        this(key, delayMillis, Command.of("EXPIRE"));
     }
 
     public ExpireMasterRequest(String key, long delayMillis, Command command) {

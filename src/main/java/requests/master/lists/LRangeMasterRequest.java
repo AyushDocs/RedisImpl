@@ -17,7 +17,7 @@ public class LRangeMasterRequest extends AbstractRequest {
     private final int endIdx;
 
     public LRangeMasterRequest(String listKey, int startIdx, int endIdx) {
-        super(Command.LRANGE);
+        super(Command.of("LRANGE"));
         this.listKey = listKey;
         this.startIdx = startIdx;
         this.endIdx = endIdx;

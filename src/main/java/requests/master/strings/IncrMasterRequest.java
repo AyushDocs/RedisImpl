@@ -21,7 +21,7 @@ public class IncrMasterRequest extends AbstractRequest {
     private boolean isSuccess;
 
     public IncrMasterRequest(String key) {
-        super(Command.INCR);
+        super(Command.of("INCR"));
         this.key = key;
     }
 

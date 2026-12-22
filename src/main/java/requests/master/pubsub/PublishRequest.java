@@ -12,7 +12,7 @@ public class PublishRequest extends AbstractRequest {
     private final String message;
 
     public PublishRequest(String channelName, String message) {
-        super(Command.PUBLISH);
+        super(Command.of("PUBLISH"));
         this.channelName = channelName;
         this.message = message;
     }

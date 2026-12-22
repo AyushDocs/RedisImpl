@@ -6,6 +6,8 @@ import repository.Storage;
 import requests.AbstractRequest;
 import requests.model.Command;
 import requests.model.Response;
+import util.Coordinate;
+import util.GeoHashScore;
 import util.GeoHashUtil;
 import util.RespSerializer;
 
@@ -23,7 +25,7 @@ public class GeoAddMasterRequest extends AbstractRequest {
     private final Map<String, Location> locations;
 
     public GeoAddMasterRequest(String geoKey, List<String> args) {
-        super(Command.GEOADD);
+        super(Command.of("GEOADD"));
         this.geoKey = geoKey;
         this.locations = getLocations(args);
     }
@@ -60,9 +62,10 @@ public class GeoAddMasterRequest extends AbstractRequest {
 
         for (Map.Entry<String, Location> entry : locations.entrySet()) {
             Location loc = entry.getValue();
-            double score = GeoHashUtil.computeGeoHash(loc.getLatitude(), loc.getLongitude());
+            GeoHashScore score =
+                    new Coordinate(loc.getLatitude(), loc.getLongitude()).toGeoHashScore();
 
-            if (storage.zAdd(entry.getKey(), loc.getName(), score)) {
+            if (storage.zAdd(entry.getKey(), loc.getName(), score.asDouble())) {
                 count++;
             }
         }

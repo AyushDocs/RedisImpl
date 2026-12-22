@@ -17,7 +17,7 @@ public class PersistMasterRequest extends AbstractRequest {
     private boolean success;
 
     public PersistMasterRequest(String key) {
-        super(Command.PERSIST);
+        super(Command.of("PERSIST"));
         this.key = key;
     }
 

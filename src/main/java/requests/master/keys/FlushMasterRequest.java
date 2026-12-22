@@ -14,7 +14,6 @@ import java.util.List;
 
 import static util.RespConstants.OK_SIMPLE_STRING;
 
-/** FLUSHALL and FLUSHDB are identical here: there is only DB 0. */
 public class FlushMasterRequest extends AbstractRequest {
 
     public FlushMasterRequest(Command command) {

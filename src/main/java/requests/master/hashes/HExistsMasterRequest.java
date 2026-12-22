@@ -14,7 +14,7 @@ public class HExistsMasterRequest extends AbstractRequest {
     private final String field;
 
     public HExistsMasterRequest(String hashKey, String field) {
-        super(Command.HEXISTS);
+        super(Command.of("HEXISTS"));
         this.hashKey = hashKey;
         this.field = field;
     }

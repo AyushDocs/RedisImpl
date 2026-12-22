@@ -13,7 +13,7 @@ public class HValsMasterRequest extends AbstractRequest {
     private final String hashKey;
 
     public HValsMasterRequest(String hashKey) {
-        super(Command.HVALS);
+        super(Command.of("HVALS"));
         this.hashKey = hashKey;
     }
 

@@ -19,7 +19,7 @@ public class ZRemMasterRequest extends AbstractRequest {
     private final String member;
 
     public ZRemMasterRequest(String zSetKey, String member) {
-        super(Command.ZREM);
+        super(Command.of("ZREM"));
         this.zSetKey = zSetKey;
         this.member = member;
     }

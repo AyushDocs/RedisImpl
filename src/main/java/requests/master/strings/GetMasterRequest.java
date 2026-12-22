@@ -15,7 +15,7 @@ public class GetMasterRequest extends AbstractRequest {
     private final String key;
 
     public GetMasterRequest(String key) {
-        super(Command.GET);
+        super(Command.of("GET"));
         this.key = key;
     }
 

@@ -20,7 +20,7 @@ public class ZAddMasterRequest extends AbstractRequest {
     private final double score;
 
     public ZAddMasterRequest(String zSetKey, double score, String member) {
-        super(Command.ZADD);
+        super(Command.of("ZADD"));
         this.zSetKey = zSetKey;
         this.score = score;
         this.member = member;

@@ -8,7 +8,7 @@ import static util.RespConstants.OK_SIMPLE_STRING;
 
 public class ReplConfMasterRequest extends AbstractRequest {
     public ReplConfMasterRequest() {
-        super(Command.REPLCONF);
+        super(Command.of("REPLCONF"));
     }
 
     @Override

@@ -16,7 +16,7 @@ public class HGetMasterRequest extends AbstractRequest {
     private final String field;
 
     public HGetMasterRequest(String hashKey, String field) {
-        super(Command.HGET);
+        super(Command.of("HGET"));
         this.hashKey = hashKey;
         this.field = field;
     }

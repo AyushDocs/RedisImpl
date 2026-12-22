@@ -21,7 +21,7 @@ public class UnsubscribeRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.UNSUBSCRIBE;
+        return Command.of("UNSUBSCRIBE");
     }
 
     @Override

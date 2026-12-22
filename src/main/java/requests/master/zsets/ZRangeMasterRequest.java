@@ -18,7 +18,7 @@ public class ZRangeMasterRequest extends AbstractRequest {
     private final int endIdx;
 
     public ZRangeMasterRequest(String zSetKey, int startIdx, int endIdx) {
-        super(Command.ZRANGE);
+        super(Command.of("ZRANGE"));
         this.zSetKey = zSetKey;
         this.startIdx = startIdx;
         this.endIdx = endIdx;

@@ -15,7 +15,7 @@ public class HGetAllMasterRequest extends AbstractRequest {
     private final String hashKey;
 
     public HGetAllMasterRequest(String hashKey) {
-        super(Command.HGETALL);
+        super(Command.of("HGETALL"));
         this.hashKey = hashKey;
     }
 

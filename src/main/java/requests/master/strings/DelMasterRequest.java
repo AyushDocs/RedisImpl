@@ -18,7 +18,7 @@ public class DelMasterRequest extends AbstractRequest {
     private final List<String> keys;
 
     public DelMasterRequest(List<String> keys) {
-        super(Command.DEL);
+        super(Command.of("DEL"));
         this.keys = keys;
     }
 

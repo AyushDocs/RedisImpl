@@ -20,7 +20,7 @@ public class MSetMasterRequest extends AbstractRequest {
     private final List<String> keysAndValues;
 
     public MSetMasterRequest(List<String> keysAndValues) {
-        super(Command.MSET);
+        super(Command.of("MSET"));
         this.keysAndValues = keysAndValues;
     }
 

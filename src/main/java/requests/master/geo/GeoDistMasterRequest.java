@@ -5,10 +5,10 @@ import repository.Storage;
 import requests.AbstractRequest;
 import requests.model.Command;
 import requests.model.Response;
+import util.Coordinate;
+import util.GeoHashScore;
 import util.GeoHashUtil;
 import util.RespSerializer;
-
-import java.util.List;
 
 import static util.RespConstants.NULL_BULK_STRING;
 
@@ -18,7 +18,7 @@ public class GeoDistMasterRequest extends AbstractRequest {
     private final String member2;
 
     public GeoDistMasterRequest(String geoKey, String member1, String member2) {
-        super(Command.GEODIST);
+        super(Command.of("GEODIST"));
         this.geoKey = geoKey;
         this.member1 = member1;
         this.member2 = member2;
@@ -38,14 +38,11 @@ public class GeoDistMasterRequest extends AbstractRequest {
             return new Response(NULL_BULK_STRING);
         }
 
-        List<Double> coordinates1 = GeoHashUtil.decodeGeohash(score1.longValue());
-        List<Double> coordinates2 = GeoHashUtil.decodeGeohash(score2.longValue());
+        Coordinate coordinates1 = GeoHashScore.fromDouble(score1).decode();
+        Coordinate coordinates2 = GeoHashScore.fromDouble(score2).decode();
 
-        double haversineDistance = GeoHashUtil.calculateHaversineDistance(
-                coordinates1.get(0),
-                coordinates1.get(1),
-                coordinates2.get(0),
-                coordinates2.get(1));
+        double haversineDistance =
+                GeoHashUtil.calculateHaversineDistance(coordinates1, coordinates2);
 
         return new Response(RespSerializer.asBulkString(String.valueOf(haversineDistance)));
     }

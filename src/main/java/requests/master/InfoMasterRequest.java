@@ -13,7 +13,7 @@ import static util.RespConstants.CRLF;
 public class InfoMasterRequest extends AbstractRequest {
 
     public InfoMasterRequest() {
-        super(Command.INFO);
+        super(Command.of("INFO"));
     }
 
     @Override

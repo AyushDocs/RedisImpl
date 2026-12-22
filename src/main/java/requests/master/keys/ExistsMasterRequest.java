@@ -13,7 +13,7 @@ public class ExistsMasterRequest extends AbstractRequest {
     private final List<String> keys;
 
     public ExistsMasterRequest(List<String> keys) {
-        super(Command.EXISTS);
+        super(Command.of("EXISTS"));
         this.keys = keys;
     }
 

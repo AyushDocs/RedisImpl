@@ -14,7 +14,7 @@ public class ZRankMasterRequest extends AbstractRequest {
     private final String member;
 
     public ZRankMasterRequest(String zSetKey, String member) {
-        super(Command.ZRANK);
+        super(Command.of("ZRANK"));
         this.zSetKey = zSetKey;
         this.member = member;
     }

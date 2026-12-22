@@ -19,7 +19,7 @@ public class HDelMasterRequest extends AbstractRequest {
     private final List<String> fields;
 
     public HDelMasterRequest(String hashKey, List<String> fields) {
-        super(Command.HDEL);
+        super(Command.of("HDEL"));
         this.hashKey = hashKey;
         this.fields = fields;
     }

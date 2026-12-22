@@ -20,7 +20,7 @@ public class RPushMasterRequest extends AbstractRequest {
     private final List<String> elements;
 
     public RPushMasterRequest(String listKey, List<String> elements) {
-        super(Command.RPUSH);
+        super(Command.of("RPUSH"));
         this.listKey = listKey;
         this.elements = elements;
     }

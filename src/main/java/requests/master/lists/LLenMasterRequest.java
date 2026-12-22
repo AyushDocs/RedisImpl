@@ -11,7 +11,7 @@ public class LLenMasterRequest extends AbstractRequest {
     private final String listKey;
 
     public LLenMasterRequest(String listKey) {
-        super(Command.LLEN);
+        super(Command.of("LLEN"));
         this.listKey = listKey;
     }
 

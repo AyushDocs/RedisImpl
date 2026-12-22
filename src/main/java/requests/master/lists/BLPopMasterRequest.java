@@ -23,7 +23,7 @@ public class BLPopMasterRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.BLPOP;
+        return Command.of("BLPOP");
     }
 
     @Override

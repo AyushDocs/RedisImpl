@@ -21,7 +21,7 @@ public class XReadMasterRequest extends AbstractRequest {
     private final List<Pair<String, String>> streamKeysAndEntryIds;
 
     public XReadMasterRequest(List<String> args) {
-        super(Command.XRANGE);
+        super(Command.of("XRANGE"));
         this.streamKeysAndEntryIds = getStreamKeysAndEntryIds(args);
     }
 

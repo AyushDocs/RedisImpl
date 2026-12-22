@@ -21,7 +21,7 @@ public class HSetMasterRequest extends AbstractRequest {
     private final List<Pair<String, String>> fieldsAndValues;
 
     public HSetMasterRequest(String hashKey, List<String> args) {
-        super(Command.HSET);
+        super(Command.of("HSET"));
         this.hashKey = hashKey;
         this.fieldsAndValues = getFieldsAndValues(args);
     }

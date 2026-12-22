@@ -21,7 +21,7 @@ public class ExecMasterRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.EXEC;
+        return Command.of("EXEC");
     }
 
     @Override

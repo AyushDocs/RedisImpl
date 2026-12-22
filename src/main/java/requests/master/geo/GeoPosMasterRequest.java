@@ -5,6 +5,8 @@ import repository.Storage;
 import requests.AbstractRequest;
 import requests.model.Command;
 import requests.model.Response;
+import util.Coordinate;
+import util.GeoHashScore;
 import util.GeoHashUtil;
 import util.RespSerializer;
 
@@ -16,7 +18,7 @@ public class GeoPosMasterRequest extends AbstractRequest {
     private final List<String> members;
 
     public GeoPosMasterRequest(String geoKey, List<String> members) {
-        super(Command.GEOPOS);
+        super(Command.of("GEOPOS"));
         this.geoKey = geoKey;
         this.members = members;
     }
@@ -28,9 +30,10 @@ public class GeoPosMasterRequest extends AbstractRequest {
 
         for (String member : members) {
             Double score = storage.zScore(geoKey, member);
-            List<Double> coordinates = GeoHashUtil.decodeGeohash(score.longValue());
-
-            coordinatesList.add(List.of(String.valueOf(coordinates.get(0)), String.valueOf(coordinates.get(1))));
+            Coordinate coordinates = GeoHashScore.fromDouble(score).decode();
+            coordinatesList.add(List.of(
+                    String.valueOf(coordinates.latitude()),
+                    String.valueOf(coordinates.longitude())));
         }
 
         return new Response(RespSerializer.asArrayOfArrays(coordinatesList));

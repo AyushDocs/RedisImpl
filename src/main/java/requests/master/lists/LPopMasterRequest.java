@@ -22,7 +22,7 @@ public class LPopMasterRequest extends AbstractRequest {
     private final Integer count;
 
     public LPopMasterRequest(String listKey, Integer count) {
-        super(Command.LPOP);
+        super(Command.of("LPOP"));
         this.listKey = listKey;
         this.count = count;
     }

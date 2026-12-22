@@ -16,7 +16,7 @@ public class ZScoreMasterRequest extends AbstractRequest {
     private final String member;
 
     public ZScoreMasterRequest(String zSetKey, String member) {
-        super(Command.ZSCORE);
+        super(Command.of("ZSCORE"));
         this.zSetKey = zSetKey;
         this.member = member;
     }

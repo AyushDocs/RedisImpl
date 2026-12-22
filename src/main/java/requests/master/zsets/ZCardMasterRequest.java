@@ -11,7 +11,7 @@ public class ZCardMasterRequest extends AbstractRequest {
     private final String zSetKey;
 
     public ZCardMasterRequest(String zSetKey) {
-        super(Command.ZCARD);
+        super(Command.of("ZCARD"));
         this.zSetKey = zSetKey;
     }
 

@@ -21,7 +21,7 @@ public class PSyncMasterRequest extends AbstractRequest {
     private byte[] rdbBytes;
 
     public PSyncMasterRequest() {
-        super(Command.PSYNC);
+        super(Command.of("PSYNC"));
         ConfigurationManager configurationManager = ConfigurationManager.getInstance();
         this.configuration = (MasterConfiguration) configurationManager.getConfiguration();
     }

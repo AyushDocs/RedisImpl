@@ -11,7 +11,7 @@ public class HLenMasterRequest extends AbstractRequest {
     private final String hashKey;
 
     public HLenMasterRequest(String hashKey) {
-        super(Command.HLEN);
+        super(Command.of("HLEN"));
         this.hashKey = hashKey;
     }
 

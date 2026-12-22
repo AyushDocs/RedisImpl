@@ -21,7 +21,7 @@ public class XAddMasterRequest extends AbstractRequest {
     private final List<Pair<String, String>> keysAndValues;
 
     public XAddMasterRequest(String streamKey, String entryId, List<String> args) {
-        super(Command.XADD);
+        super(Command.of("XADD"));
         this.streamKey = streamKey;
         this.entryId = entryId;
         this.keysAndValues = getKeysAndValues(args);

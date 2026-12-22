@@ -10,12 +10,11 @@ import util.RespSerializer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** KEYS with a minimal glob: '*' (any run) and '?' (single char). O(n) scan. */
 public class KeysMasterRequest extends AbstractRequest {
     private final String pattern;
 
     public KeysMasterRequest(String pattern) {
-        super(Command.KEYS);
+        super(Command.of("KEYS"));
         this.pattern = pattern;
     }
 

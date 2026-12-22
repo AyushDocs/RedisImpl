@@ -20,7 +20,7 @@ public class XRangeMasterRequest extends AbstractRequest  {
     private final String endEntryId;
 
     public XRangeMasterRequest(String streamKey, String startEntryId, String endEntryId) {
-        super(Command.XRANGE);
+        super(Command.of("XRANGE"));
         this.streamKey = streamKey;
         this.startEntryId = startEntryId;
         this.endEntryId = endEntryId;

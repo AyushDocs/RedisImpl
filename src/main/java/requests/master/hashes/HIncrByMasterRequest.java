@@ -25,7 +25,7 @@ public class HIncrByMasterRequest extends AbstractRequest {
     private boolean isSuccess;
 
     public HIncrByMasterRequest(String hashKey, String field, Integer increment) {
-        super(Command.HINCRBY);
+        super(Command.of("HINCRBY"));
         this.hashKey = hashKey;
         this.field = field;
         this.increment = increment;
