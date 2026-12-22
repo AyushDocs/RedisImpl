@@ -19,7 +19,7 @@ public class LPushSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.LPUSH;
+        return Command.of("LPUSH");
     }
 
     @Override

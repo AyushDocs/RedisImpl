@@ -24,7 +24,7 @@ public class HIncrBySlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.HINCRBY;
+        return Command.of("HINCRBY");
     }
 
     @Override

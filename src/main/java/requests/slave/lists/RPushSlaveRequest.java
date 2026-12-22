@@ -19,7 +19,7 @@ public class RPushSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.RPUSH;
+        return Command.of("RPUSH");
     }
 
     @Override

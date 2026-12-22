@@ -20,7 +20,7 @@ public class HDelSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.HDEL;
+        return Command.of("HDEL");
     }
 
     @Override

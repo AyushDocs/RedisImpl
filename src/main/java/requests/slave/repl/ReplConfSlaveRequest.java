@@ -10,7 +10,7 @@ import java.util.List;
 public class ReplConfSlaveRequest extends AbstractRequest {
 
     public ReplConfSlaveRequest() {
-        super(Command.REPLCONF);
+        super(Command.of("REPLCONF"));
     }
 
     @Override

@@ -11,7 +11,7 @@ public class ExpireSlaveRequest implements Request {
     private final Command command;
 
     public ExpireSlaveRequest(String key, long delayMillis) {
-        this(key, delayMillis, Command.EXPIRE);
+        this(key, delayMillis, Command.of("EXPIRE"));
     }
 
     public ExpireSlaveRequest(String key, long delayMillis, Command command) {

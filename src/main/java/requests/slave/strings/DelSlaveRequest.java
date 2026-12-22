@@ -17,7 +17,7 @@ public class DelSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.DEL;
+        return Command.of("DEL");
     }
 
     @Override

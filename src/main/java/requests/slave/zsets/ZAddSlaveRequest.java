@@ -19,7 +19,7 @@ public class ZAddSlaveRequest  implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.ZADD;
+        return Command.of("ZADD");
     }
 
     @Override

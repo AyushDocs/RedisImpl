@@ -19,7 +19,7 @@ public class SetSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.SET;
+        return Command.of("SET");
     }
 
     @Override

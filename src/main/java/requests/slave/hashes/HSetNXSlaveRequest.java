@@ -21,7 +21,7 @@ public class HSetNXSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.HSETNX;
+        return Command.of("HSETNX");
     }
 
     @Override

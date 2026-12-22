@@ -33,7 +33,7 @@ public class HSetSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.HSET;
+        return Command.of("HSET");
     }
 
     @Override

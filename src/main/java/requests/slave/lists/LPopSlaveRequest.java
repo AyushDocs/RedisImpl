@@ -19,7 +19,7 @@ public class LPopSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.LPOP;
+        return Command.of("LPOP");
     }
 
     @Override

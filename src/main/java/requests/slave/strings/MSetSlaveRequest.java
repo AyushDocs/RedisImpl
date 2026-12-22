@@ -17,7 +17,7 @@ public class MSetSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.MSET;
+        return Command.of("MSET");
     }
 
     @Override

@@ -14,7 +14,7 @@ public class PersistSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.PERSIST;
+        return Command.of("PERSIST");
     }
 
     @Override

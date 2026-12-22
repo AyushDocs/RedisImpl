@@ -17,7 +17,7 @@ public class ZRemSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.ZREM;
+        return Command.of("ZREM");
     }
 
     @Override

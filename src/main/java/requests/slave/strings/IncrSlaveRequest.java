@@ -17,7 +17,7 @@ public class IncrSlaveRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.INCR;
+        return Command.of("INCR");
     }
 
     @Override
