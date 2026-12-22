@@ -8,14 +8,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import requests.Request;
 import requests.AuthRequest;
+import requests.model.Command;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import static requests.model.Command.ECHO;
-import static requests.model.Command.PING;
 import static org.junit.jupiter.api.Assertions.*;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -36,7 +35,7 @@ class RequestParserTest {
 
         assertNotNull(requests);
         assertEquals(1, requests.size());
-        assertEquals(PING, requests.get(0).getCommand());
+        assertEquals(Command.of("PING"), requests.get(0).getCommand());
     }
 
     @Test
@@ -46,8 +45,8 @@ class RequestParserTest {
 
         assertNotNull(requests);
         assertEquals(2, requests.size());
-        assertEquals(PING, requests.get(0).getCommand());
-        assertEquals(ECHO, requests.get(1).getCommand());
+        assertEquals(Command.of("PING"), requests.get(0).getCommand());
+        assertEquals(Command.of("ECHO"), requests.get(1).getCommand());
     }
 
     @Test

@@ -84,7 +84,7 @@ public class MasterReplicationHandler extends Thread {
 
                 List<String> items = ResponseParser.parseResponse(client);
 
-                if (!Command.REPLCONF.getName().equalsIgnoreCase(items.get(0))
+                if (!Command.of("REPLCONF").getName().equalsIgnoreCase(items.get(0))
                         || !ACK.equalsIgnoreCase((items.get(1)))) {
 
                     throw new IOException("Expected REPLCONF response");

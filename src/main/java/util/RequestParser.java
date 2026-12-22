@@ -1,23 +1,25 @@
 package util;
 
 import conf.Configuration;
+import lombok.NoArgsConstructor;
 import repository.RdbCodec;
 import repository.RepositoryManager;
 import requests.RequestFactory;
+import requests.Request;
 import requests.model.Command;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.List;
 
 import static util.RespConstants.ASTERISK;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class RequestParser {
-    // Private constructor to prevent instantiations
-    private RequestParser() {}
 
-    public static List<requests.Request> parseRequests(ByteBuffer buffer, Configuration conf) throws IOException {
-        List<requests.Request> requests = new java.util.ArrayList<>();
+    public static List<Request> parseRequests(ByteBuffer buffer, Configuration conf) throws IOException {
+        List<Request> requests = new ArrayList<>();
         buffer.flip();
 
         while (buffer.hasRemaining()) {
@@ -26,24 +28,21 @@ public class RequestParser {
                 throw new IOException("Invalid byte, expected array " + c);
             }
 
-            List<Object> itemsTmp = RespDeserializer.parseArray(buffer);
-            List<String> items = itemsTmp.stream().map(i -> (String) i).toList();
+            List<String> items = RespDeserializer.parseArray(buffer)
+            .stream()
+            .map(i -> (String) i)
+            .toList();
 
             Command command = Command.getCommandByName(items.get(0).toUpperCase());
-
-            if (conf.isMaster()) {
-                requests.add(RequestFactory.createMasterRequest(command, items));
-            } else {
-                requests.add(RequestFactory.createSlaveRequest(command, items));
-            }
+            requests.add(RequestFactory.createRequest(conf, command, items));
         }
 
         buffer.clear();
         return requests;
     }
 
-    public static List<requests.Request> parseSubscriberRequests(ByteBuffer buffer) throws IOException {
-        List<requests.Request> requests = new java.util.ArrayList<>();
+    public static List<Request> parseSubscriberRequests(ByteBuffer buffer) throws IOException {
+        List<Request> requests = new ArrayList<>();
         buffer.flip();
 
         while (buffer.hasRemaining()) {
@@ -52,8 +51,10 @@ public class RequestParser {
                 throw new IOException("Invalid byte, expected array " + c);
             }
 
-            List<Object> itemsTmp = RespDeserializer.parseArray(buffer);
-            List<String> items = itemsTmp.stream().map(i -> (String) i).toList();
+            List<String> items = RespDeserializer.parseArray(buffer)
+            .stream()
+            .map(i -> (String) i)
+            .toList();
 
             Command command = Command.getCommandByName(items.get(0).toUpperCase());
             requests.add(RequestFactory.createSubscriberRequest(command, items));
@@ -63,8 +64,8 @@ public class RequestParser {
         return requests;
     }
 
-    public static List<requests.Request> parseReplicationRequests(ByteBuffer buffer) throws IOException {
-        List<requests.Request> requests = new java.util.ArrayList<>();
+    public static List<Request> parseReplicationRequests(ByteBuffer buffer) throws IOException {
+        List<Request> requests = new ArrayList<>();
         buffer.flip();
 
         while (buffer.hasRemaining()) {

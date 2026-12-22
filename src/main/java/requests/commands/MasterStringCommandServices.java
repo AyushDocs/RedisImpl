@@ -1,0 +1,98 @@
+package requests.commands;
+
+import requests.CommandContext;
+import requests.MasterCommandComponent;
+import requests.Command;
+import requests.Request;
+import requests.RequestCreator;
+import requests.master.strings.AppendMasterRequest;
+import requests.master.strings.DelMasterRequest;
+import requests.master.strings.IncrByMasterRequest;
+import requests.master.strings.IncrMasterRequest;
+import requests.master.strings.MSetMasterRequest;
+import requests.master.strings.SetMasterRequest;
+
+import java.util.List;
+import java.util.Locale;
+
+@MasterCommandComponent
+public final class MasterStringCommandServices {
+
+    private MasterStringCommandServices() {
+    }
+
+    @Command("SET")
+    static final class SetService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            Long ttl = null;
+            boolean nx = false, xx = false, getOld = false, keepTtl = false;
+            for (int i = 3; i < items.size(); i++) {
+                switch (items.get(i).toUpperCase(Locale.ROOT)) {
+                    case "PX" -> ttl = Long.parseLong(items.get(++i));
+                    case "EX" -> ttl = Math.multiplyExact(Long.parseLong(items.get(++i)), 1000L);
+                    case "NX" -> nx = true;
+                    case "XX" -> xx = true;
+                    case "GET" -> getOld = true;
+                    case "KEEPTTL" -> keepTtl = true;
+                    default -> ttl = Long.parseLong(items.get(i));
+                }
+            }
+            return new SetMasterRequest(
+                    items.get(1), items.get(2), ttl, nx, xx, getOld, keepTtl);
+        }
+    }
+
+    @Command("DEL")
+    static final class DelService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            return new DelMasterRequest(items.subList(1, items.size()));
+        }
+    }
+
+    @Command("INCR")
+    static final class IncrService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            return new IncrMasterRequest(items.get(1));
+        }
+    }
+
+    @Command("INCRBY")
+    static final class IncrByService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            return new IncrByMasterRequest(items.get(1), Long.parseLong(items.get(2)),
+                    requests.model.Command.of("INCRBY"), items.get(2));
+        }
+    }
+
+    @Command("DECRBY")
+    static final class DecrByService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            return new IncrByMasterRequest(items.get(1), -Long.parseLong(items.get(2)),
+                    requests.model.Command.of("DECRBY"), items.get(2));
+        }
+    }
+
+    @Command("APPEND")
+    static final class AppendService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            return new AppendMasterRequest(items.get(1), items.get(2));
+        }
+    }
+
+    @Command("MSET")
+    static final class MSetService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            if ((items.size() - 1) % 2 != 0) {
+                throw new IllegalArgumentException("MSET needs key/value pairs");
+            }
+            return new MSetMasterRequest(items.subList(1, items.size()));
+        }
+    }
+}

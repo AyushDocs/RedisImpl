@@ -10,13 +10,6 @@ import requests.slave.repl.ReplicationRequestFactory;
 
 import java.util.List;
 
-/**
- * Facade that composes the domain-specific request factories and optionally
- * wraps created requests with decorators.
- *
- * <p>When {@code ENABLE_DECORATORS} is true, every created request is wrapped
- * with {@link LoggingRequestDecorator} and {@link MetricsRequestDecorator}.
- */
 public final class RequestFactory {
 
     private final MasterRequestFactory masterFactory = new MasterRequestFactory();
@@ -29,12 +22,14 @@ public final class RequestFactory {
         // utility class - not instantiable
     }
 
-    public static Request createMasterRequest(Command command, List<String> items) {
-        return wrap(INSTANCE.masterFactory.create(command, items));
-    }
-
-    public static Request createSlaveRequest(Command command, List<String> items) {
-        return wrap(INSTANCE.slaveFactory.create(command, items));
+    public static Request createRequest(
+            Configuration configuration,
+            Command command,
+            List<String> items) {
+        Request request = configuration.isMaster()
+                ? INSTANCE.masterFactory.create(command, items)
+                : INSTANCE.slaveFactory.create(command, items);
+        return wrap(request);
     }
 
     public static Request createSubscriberRequest(Command command, List<String> items) {
@@ -50,9 +45,6 @@ public final class RequestFactory {
         return wrap(INSTANCE.aofFactory.create(command, parts));
     }
 
-    /**
-     * Wraps a request with decorators when enabled.
-     */
     private static Request wrap(Request request) {
         if (isDecoratorEnabled()) {
             return new LoggingRequestDecorator(new MetricsRequestDecorator(request));
