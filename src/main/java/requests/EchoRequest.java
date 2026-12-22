@@ -8,7 +8,7 @@ public class EchoRequest extends AbstractRequest {
     private final String arg;
 
     public EchoRequest(String arg) {
-        super(Command.ECHO);
+        super(Command.of("ECHO"));
         this.arg = arg;
     }
 

@@ -7,7 +7,7 @@ import static util.RespConstants.OK_SIMPLE_STRING;
 
 public class CommandRequest extends AbstractRequest {
     public CommandRequest() {
-        super(Command.COMMAND);
+        super(Command.of("COMMAND"));
     }
 
     @Override

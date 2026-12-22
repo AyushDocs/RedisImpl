@@ -6,12 +6,6 @@ import requests.model.Command;
 
 import java.io.IOException;
 
-/**
- * Decorator that logs request execution before and after.
- *
- * <p>Useful for debugging and auditing which commands are being executed
- * and whether they completed successfully.
- */
 @Slf4j
 public class LoggingRequestDecorator extends RequestDecorator {
 

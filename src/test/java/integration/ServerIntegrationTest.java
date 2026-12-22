@@ -24,11 +24,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Boots the real server as a subprocess and talks RESP over a socket.
- * Covers the endpoint checklist: connection stubs, key/string commands,
- * expiry, transactions, pub/sub, AOF+RDB restart, replication.
- */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ServerIntegrationTest {

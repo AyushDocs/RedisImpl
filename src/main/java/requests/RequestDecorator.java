@@ -5,11 +5,6 @@ import requests.model.Command;
 
 import java.io.IOException;
 
-/**
- * Base decorator for {@link Request} instances. Wraps another request and
- * delegates all calls to it, allowing subclasses to add behavior before or
- * after the wrapped request executes.
- */
 public abstract class RequestDecorator implements Request {
 
     protected final Request delegate;

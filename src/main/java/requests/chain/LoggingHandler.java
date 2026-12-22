@@ -6,9 +6,6 @@ import requests.model.Client;
 
 import java.io.IOException;
 
-/**
- * Handler that logs each command before passing it down the chain.
- */
 @Slf4j
 public class LoggingHandler extends AbstractRequestHandler {
 

@@ -8,16 +8,11 @@ import java.util.Locale;
 
 import static util.RespConstants.OK_SIMPLE_STRING;
 
-/**
- * Minimal CLIENT stub so modern redis-cli (>= 7.2 sends CLIENT SETINFO on
- * connect) works. Only informational subcommands are answered; stateful
- * ones (SETNAME/ID tracking) are accepted and forgotten.
- */
 public class ClientRequest extends AbstractRequest {
     private final String subCommand;
 
     public ClientRequest(String subCommand) {
-        super(Command.CLIENT);
+        super(Command.of("CLIENT"));
         this.subCommand = subCommand == null ? "" : subCommand.toUpperCase(Locale.ROOT);
     }
 

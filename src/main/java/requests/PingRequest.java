@@ -24,7 +24,7 @@ public class PingRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.PING;
+        return Command.of("PING");
     }
 
     @Override

@@ -10,7 +10,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** redis-cli connection handshake stubs: CLIENT / HELLO / SELECT / QUIT. */
 class ConnectionStubTest {
 
     @Test

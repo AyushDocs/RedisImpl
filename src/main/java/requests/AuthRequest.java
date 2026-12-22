@@ -19,7 +19,7 @@ public class AuthRequest implements Request {
 
     @Override
     public Command getCommand() {
-        return Command.AUTH;
+        return Command.of("AUTH");
     }
 
     @Override

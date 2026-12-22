@@ -6,12 +6,11 @@ import util.RespSerializer;
 
 import java.util.List;
 
-/** HELLO stub: reports RESP2/RESP3 server identity so redis-cli --resp3 works. */
 public class HelloRequest extends AbstractRequest {
     private final boolean resp3;
 
     public HelloRequest(String version) {
-        super(Command.HELLO);
+        super(Command.of("HELLO"));
         this.resp3 = "3".equals(version);
     }
 

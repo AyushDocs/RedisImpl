@@ -6,12 +6,11 @@ import requests.model.Response;
 import static conf.constants.ErrorConstants.ERROR_DB_INDEX_OUT_OF_RANGE;
 import static util.RespConstants.OK_SIMPLE_STRING;
 
-/** Only DB 0 exists in this implementation. */
 public class SelectRequest extends AbstractRequest {
     private final int index;
 
     public SelectRequest(int index) {
-        super(Command.SELECT);
+        super(Command.of("SELECT"));
         this.index = index;
     }
 

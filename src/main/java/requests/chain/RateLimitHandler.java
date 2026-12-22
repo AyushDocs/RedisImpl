@@ -9,12 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
-/**
- * Enforces a fixed-window request limit independently for each client.
- */
 @Slf4j
 public class RateLimitHandler extends AbstractRequestHandler {
-    /** Requests per window per client; 0 (default) disables rate limiting. */
     public static final String RATE_LIMIT_ENV = "REDIS_RATE_LIMIT_MAX_REQUESTS";
     public static final int DEFAULT_MAX_REQUESTS = configuredMaxRequests();
     public static final long DEFAULT_WINDOW_NANOS = TimeUnit.SECONDS.toNanos(1);

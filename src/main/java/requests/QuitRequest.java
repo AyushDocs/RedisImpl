@@ -8,11 +8,10 @@ import java.io.IOException;
 
 import static util.RespConstants.OK_SIMPLE_STRING;
 
-/** QUIT always executes immediately, even inside MULTI or subscribed mode. */
 public class QuitRequest implements Request {
     @Override
     public Command getCommand() {
-        return Command.QUIT;
+        return Command.of("QUIT");
     }
 
     @Override

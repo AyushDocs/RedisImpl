@@ -11,9 +11,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-/**
- * Enforces an optional shared-password authentication policy.
- */
 @Slf4j
 public class AuthHandler extends AbstractRequestHandler {
     private static final String NO_PASSWORD_ERROR =
@@ -65,9 +62,9 @@ public class AuthHandler extends AbstractRequestHandler {
         }
 
         // Connection-setup commands are allowed before AUTH (as in Redis).
-        if (request.getCommand() == Command.HELLO
-                || request.getCommand() == Command.CLIENT
-                || request.getCommand() == Command.QUIT) {
+        if (Command.of("HELLO").equals(request.getCommand())
+                || Command.of("CLIENT").equals(request.getCommand())
+                || Command.of("QUIT").equals(request.getCommand())) {
             return passToNext(request, client);
         }
 
