@@ -4,13 +4,6 @@ import conf.fsync.FsyncStrategy;
 import conf.fsync.FsyncStrategyFactory;
 import conf.ConfigurationConstants.ROLE;
 
-/**
- * Fluent builder for creating {@link Configuration} instances.
- *
- * <p>Encapsulates the decision of which concrete subclass to instantiate
- * based on the configured role, so callers don't need to know about
- * {@link MasterConfiguration} or {@link SlaveConfiguration} directly.
- */
 public class ConfigurationBuilder {
 
     private ROLE role = ConfigurationConstants.DEFAULT_ROLE;
