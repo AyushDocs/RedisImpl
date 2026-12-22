@@ -382,7 +382,8 @@ public class InMemoryStorage<K, V extends Comparable<? super V>> implements Stor
                 listStorage.getListsMap(),
                 hashStorage.getHashesMap(),
                 streams,
-                sortedSets);
+                sortedSets,
+                expiryMap);
     }
 
     @Override
@@ -424,6 +425,11 @@ public class InMemoryStorage<K, V extends Comparable<? super V>> implements Stor
         snapshot.stringValues().forEach((key, pair) -> {
             if (pair.getValue() != null && pair.getValue() != Long.MAX_VALUE) {
                 expiryMap.put(key, pair.getValue());
+            }
+        });
+        snapshot.expiries().forEach((key, expiry) -> {
+            if (expiry != null && expiry != Long.MAX_VALUE) {
+                expiryMap.put(key, expiry);
             }
         });
     }

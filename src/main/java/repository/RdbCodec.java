@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Reads and writes the Redis RDB format for strings, lists, hashes, and sorted sets.
+ * Reads and writes an RDB-style format for strings, lists, hashes, streams, and sorted sets.
  */
 public final class RdbCodec {
     private static final byte[] MAGIC = "REDIS".getBytes(StandardCharsets.US_ASCII);
@@ -26,6 +26,7 @@ public final class RdbCodec {
     private static final int RDB_TYPE_ZSET = 3;
     private static final int RDB_TYPE_HASH = 4;
     private static final int RDB_TYPE_ZSET_2 = 5;
+    private static final int RDB_TYPE_STREAM = 10;
     private static final int RDB_OPCODE_EXPIRETIME_MS = 0xFC;
     private static final int RDB_OPCODE_EXPIRETIME = 0xFD;
     private static final int RDB_OPCODE_SELECTDB = 0xFE;
@@ -175,36 +176,65 @@ public final class RdbCodec {
         }
 
         for (Map.Entry<String, List<String>> entry : snapshot.lists().entrySet()) {
+            Long expiryMillis = expiryAt(snapshot, entry.getKey(), now);
+            if (expiryMillis != null && expiryMillis <= now) {
+                continue;
+            }
             addEntry(entries, keys, new RdbEntry(
                     requireString(entry.getKey(), "key"),
-                    null,
+                    expiryMillis,
                     RDB_TYPE_LIST,
                     entry.getValue()));
         }
 
         for (Map.Entry<String, Map<String, String>> entry : snapshot.hashes().entrySet()) {
+            Long expiryMillis = expiryAt(snapshot, entry.getKey(), now);
+            if (expiryMillis != null && expiryMillis <= now) {
+                continue;
+            }
             addEntry(entries, keys, new RdbEntry(
                     requireString(entry.getKey(), "key"),
-                    null,
+                    expiryMillis,
                     RDB_TYPE_HASH,
                     entry.getValue()));
         }
 
         for (Map.Entry<String, Map<String, Double>> entry : snapshot.sortedSets().entrySet()) {
+            Long expiryMillis = expiryAt(snapshot, entry.getKey(), now);
+            if (expiryMillis != null && expiryMillis <= now) {
+                continue;
+            }
             addEntry(entries, keys, new RdbEntry(
                     requireString(entry.getKey(), "key"),
-                    null,
+                    expiryMillis,
                     RDB_TYPE_ZSET_2,
                     entry.getValue()));
         }
 
         for (Map.Entry<String, List<StorageSnapshot.StreamEntry<String, String>>> entry
                 : snapshot.streams().entrySet()) {
-            if (!entry.getValue().isEmpty()) {
-                throw new IOException("RDB stream encoding is not supported");
+            Long expiryMillis = expiryAt(snapshot, entry.getKey(), now);
+            if (expiryMillis != null && expiryMillis <= now) {
+                continue;
             }
+            addEntry(entries, keys, new RdbEntry(
+                    requireString(entry.getKey(), "key"),
+                    expiryMillis,
+                    RDB_TYPE_STREAM,
+                    entry.getValue()));
         }
         return entries;
+    }
+
+    private static Long expiryAt(
+            StorageSnapshot<String, String> snapshot,
+            String key,
+            long now) {
+        Long expiryMillis = snapshot.expiries().get(key);
+        if (expiryMillis == null || expiryMillis == Long.MAX_VALUE) {
+            return null;
+        }
+        return expiryMillis <= now ? expiryMillis : expiryMillis;
     }
 
     private static void addEntry(List<RdbEntry> entries, Set<String> keys, RdbEntry entry)
@@ -253,6 +283,20 @@ public final class RdbCodec {
                     writeLongLittleEndian(output, Double.doubleToRawLongBits(score));
                 }
             }
+            case RDB_TYPE_STREAM -> {
+                @SuppressWarnings("unchecked")
+                List<StorageSnapshot.StreamEntry<String, String>> values =
+                        (List<StorageSnapshot.StreamEntry<String, String>>) entry.value;
+                writeLength(output, values.size());
+                for (StorageSnapshot.StreamEntry<String, String> streamEntry : values) {
+                    writeString(output, requireString(streamEntry.entryId(), "stream entry ID"));
+                    writeLength(output, streamEntry.values().size());
+                    for (Pair<String, String> fieldValue : streamEntry.values()) {
+                        writeString(output, requireString(fieldValue.getKey(), "stream field"));
+                        writeString(output, requireString(fieldValue.getValue(), "stream value"));
+                    }
+                }
+            }
             default -> throw new IOException("Unsupported RDB type: " + entry.type);
         }
     }
@@ -283,6 +327,7 @@ public final class RdbCodec {
                 }
                 if (!expired) {
                     storage.rPush(key, values);
+                    applyExpiry(storage, key, expiryMillis);
                 }
             }
             case RDB_TYPE_HASH -> {
@@ -293,6 +338,7 @@ public final class RdbCodec {
                 }
                 if (!expired) {
                     storage.hSet(key, fields);
+                    applyExpiry(storage, key, expiryMillis);
                 }
             }
             case RDB_TYPE_ZSET -> {
@@ -307,6 +353,9 @@ public final class RdbCodec {
                         storage.zAdd(key, member, score);
                     }
                 }
+                if (!expired) {
+                    applyExpiry(storage, key, expiryMillis);
+                }
             }
             case RDB_TYPE_ZSET_2 -> {
                 int count = readCollectionLength(input);
@@ -320,8 +369,53 @@ public final class RdbCodec {
                         storage.zAdd(key, member, score);
                     }
                 }
+                if (!expired) {
+                    applyExpiry(storage, key, expiryMillis);
+                }
+            }
+            case RDB_TYPE_STREAM -> {
+                int count = readCollectionLength(input);
+                for (int i = 0; i < count; i++) {
+                    String paddedEntryId = readString(input);
+                    if (paddedEntryId.length() != 32) {
+                        throw new IOException("RDB contains an invalid stream entry ID");
+                    }
+                    long millis;
+                    long sequence;
+                    try {
+                        millis = Long.parseLong(paddedEntryId.substring(0, 16));
+                        sequence = Long.parseLong(paddedEntryId.substring(16));
+                    } catch (NumberFormatException e) {
+                        throw new IOException("RDB contains an invalid stream entry ID", e);
+                    }
+                    String entryId = millis + "-" + sequence;
+                    int fieldCount = readCollectionLength(input);
+                    List<Pair<String, String>> fields = new ArrayList<>();
+                    for (int j = 0; j < fieldCount; j++) {
+                        fields.add(new Pair<>(readString(input), readString(input)));
+                    }
+                    if (!expired) {
+                        storage.xAdd(key, entryId, fields);
+                    }
+                }
+                if (!expired) {
+                    applyExpiry(storage, key, expiryMillis);
+                }
             }
             default -> throw new IOException("Unsupported RDB object type: " + type);
+        }
+    }
+
+    private static void applyExpiry(
+            InMemoryStorage<String, String> storage,
+            String key,
+            Long expiryMillis) {
+        if (expiryMillis == null || expiryMillis == Long.MAX_VALUE) {
+            return;
+        }
+        long remainingMillis = expiryMillis - System.currentTimeMillis();
+        if (remainingMillis > 0) {
+            storage.expire(key, remainingMillis);
         }
     }
 

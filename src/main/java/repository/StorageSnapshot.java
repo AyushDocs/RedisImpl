@@ -18,18 +18,23 @@ public final class StorageSnapshot<K, V> {
     private final Map<K, Map<K, V>> hashes;
     private final Map<K, List<StreamEntry<K, V>>> streams;
     private final Map<K, Map<V, Double>> sortedSets;
+    private final Map<K, Long> expiries;
 
     StorageSnapshot(
             Map<K, Pair<V, Long>> stringValues,
             Map<K, List<V>> lists,
             Map<K, Map<K, V>> hashes,
             Map<K, List<StreamEntry<K, V>>> streams,
-            Map<K, Map<V, Double>> sortedSets) {
+            Map<K, Map<V, Double>> sortedSets,
+            Map<K, Long> expiries) {
         this.stringValues = Collections.unmodifiableMap(new HashMap<>(stringValues));
         this.lists = copyLists(lists);
         this.hashes = copyMaps(hashes);
         this.streams = copyStreams(streams);
         this.sortedSets = copyMaps(sortedSets);
+        Map<K, Long> copyExpiries = new HashMap<>(expiries);
+        copyExpiries.values().removeIf(value -> value == null);
+        this.expiries = Collections.unmodifiableMap(copyExpiries);
     }
 
     Map<K, Pair<V, Long>> stringValues() {
@@ -50,6 +55,10 @@ public final class StorageSnapshot<K, V> {
 
     Map<K, Map<V, Double>> sortedSets() {
         return sortedSets;
+    }
+
+    Map<K, Long> expiries() {
+        return expiries;
     }
 
     private static <K, V> Map<K, List<V>> copyLists(Map<K, List<V>> source) {

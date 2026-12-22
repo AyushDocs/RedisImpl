@@ -53,7 +53,8 @@ all channels.
 flowchart LR
     C[redis-cli / any RESP client] --> EL[EventLoop<br/>Java NIO selector, single-threaded]
     EL --> CH[RequestHandlerChain<br/>Auth → RateLimit → Logging → Validation → Execution]
-    CH --> F[Master / Slave / Subscriber<br/>RequestFactory registries]
+    CH --> R[CommandRegistry<br/>discovers @CommandService handlers]
+    R --> F[Master / Slave / Subscriber / Replication / AOF<br/>request factories]
     F --> CMD[Command request objects]
     CMD --> ST[InMemoryStorage<br/>strings · lists · hashes · zsets · streams + expiry]
     CMD -->|writes| AOF[AOF append]
@@ -64,6 +65,26 @@ flowchart LR
     SD[Shutdown hook] --> RDB[RDB save on SIGTERM]
     ST -.->|startup: newer of AOF / dump.rdb| MASTER
 ```
+
+### Adding a command
+
+Commands are discovered automatically by annotation, similar to Spring's
+`@Service` component scan. To add a handler, create a class under
+`requests` that implements `RequestCreator` and annotate it:
+
+```java
+@CommandService(value = "MYCOMMAND", contexts = CommandContext.MASTER)
+final class MyCommandService implements RequestCreator {
+    @Override
+    public Request create(List<String> items) {
+        return new MyCommandRequest(items.get(1));
+    }
+}
+```
+
+No registry or factory map needs to be edited. The scanner supports classes in
+exploded class directories and shaded JARs, and fails fast on duplicate
+command/context registrations.
 
 ## Supported commands
 
