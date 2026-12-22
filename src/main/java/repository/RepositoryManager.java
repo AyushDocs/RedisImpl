@@ -1,15 +1,12 @@
 package repository;
 
 public class RepositoryManager {
-    private static Storage<String, String> storage;
+    private static final Storage<String, String> storage =
+            new LazyStorageProxy<>(InMemoryStorage::new);
 
     private RepositoryManager() {}
 
     public static Storage<String, String> getInstance() {
-        if (storage == null) {
-            storage = new LazyStorageProxy<>(InMemoryStorage::new);
-        }
-
         return storage;
     }
 }

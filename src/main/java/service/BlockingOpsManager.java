@@ -45,10 +45,10 @@ public class BlockingOpsManager {
     }
 
     public void handleBlockingRequest(Request request, Client client) {
-        Command command = request.getCommand();
+        CommandExecutor.getInstance().run(() -> {
+            Command command = request.getCommand();
 
-        switch (command) {
-            case BLPOP -> {
+            if (Command.of("BLPOP").equals(command)) {
                 BLPopMasterRequest req = (BLPopMasterRequest) request;
                 List<String> keys = req.getKeys();
                 long timeout = req.getTimeout();
@@ -60,7 +60,7 @@ public class BlockingOpsManager {
                 info.block(client, keys);
                 client.blockClient();
             }
-        }
+        });
     }
 
     public void handleUnblockingRequest(Request request) {
@@ -68,13 +68,10 @@ public class BlockingOpsManager {
             Command command = request.getCommand();
 
             try {
-                switch (command) {
-                    case LPUSH:
-                        handleBLPopRequest(((LPushMasterRequest) request).getListKey());
-                        break;
-                    case RPUSH:
-                        handleBLPopRequest(((RPushMasterRequest) request).getListKey());
-                        break;
+                if (Command.of("LPUSH").equals(command)) {
+                    handleBLPopRequest(((LPushMasterRequest) request).getListKey());
+                } else if (Command.of("RPUSH").equals(command)) {
+                    handleBLPopRequest(((RPushMasterRequest) request).getListKey());
                 }
             } catch (IOException e) {
                 throw new RuntimeException(e);
@@ -119,7 +116,7 @@ public class BlockingOpsManager {
     }
 
     private void submitTask(Runnable runnable) {
-        executorService.submit(runnable);
+        executorService.submit(() -> CommandExecutor.getInstance().run(runnable));
     }
 
     private Runnable getScheduledUnblockTask(Client client) {

@@ -50,7 +50,8 @@ public class EventLoop {
 
             while (true) {
                 selector.select(100); // timeout drives the periodic expiry sweep below
-                RepositoryManager.getInstance().purgeExpiredKeys();
+                CommandExecutor.getInstance().run(
+                        () -> RepositoryManager.getInstance().purgeExpiredKeys());
                 Iterator<SelectionKey> keysItr = selector.selectedKeys().iterator();
 
                 while (keysItr.hasNext()) {
@@ -83,23 +84,28 @@ public class EventLoop {
                             continue;
                         }
 
-                        List<Request> requests;
+                        CommandExecutor.getInstance().lock();
                         try {
-                            requests = handleRequests(client);
-                        } catch (IOException e) {
-                            log.debug("Invalid request from client", e);
-                            closeClient(key, client);
-                            continue;
-                        }
-
-                        for (Request request : requests) {
+                            List<Request> requests;
                             try {
-                                handlerChain.handle(request, client);
+                                requests = handleRequests(client);
                             } catch (IOException e) {
-                                log.debug("Client request failed", e);
+                                log.debug("Invalid request from client", e);
                                 closeClient(key, client);
-                                break;
+                                continue;
                             }
+
+                            for (Request request : requests) {
+                                try {
+                                    handlerChain.handle(request, client);
+                                } catch (IOException e) {
+                                    log.debug("Client request failed", e);
+                                    closeClient(key, client);
+                                    break;
+                                }
+                            }
+                        } finally {
+                            CommandExecutor.getInstance().unlock();
                         }
                     }
                 }
@@ -115,12 +121,14 @@ public class EventLoop {
     }
 
     private void closeClient(SelectionKey key, Client client) {
-        PubSubManager.getInstance().disconnect(client);
-        key.cancel();
-        try {
-            key.channel().close();
-        } catch (IOException e) {
-            log.debug("Failed to close client connection", e);
-        }
+        CommandExecutor.getInstance().run(() -> {
+            PubSubManager.getInstance().disconnect(client);
+            key.cancel();
+            try {
+                key.channel().close();
+            } catch (IOException e) {
+                log.debug("Failed to close client connection", e);
+            }
+        });
     }
 }

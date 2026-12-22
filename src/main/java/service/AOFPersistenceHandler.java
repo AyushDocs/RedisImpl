@@ -55,7 +55,7 @@ public class AOFPersistenceHandler {
         }
     }
 
-    public void appendRequest(String request) {
+    public synchronized void appendRequest(String request) {
         try {
             fsyncStrategy.onRequest(request, writer, buffer);
         } catch (IOException e) {
@@ -63,7 +63,7 @@ public class AOFPersistenceHandler {
         }
     }
 
-    private void flushToDisk() {
+    private synchronized void flushToDisk() {
         if (buffer.isEmpty()) return;
 
         try {

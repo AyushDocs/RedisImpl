@@ -77,7 +77,7 @@ public class SlaveReplicationHandler extends Thread {
                 List<Request> requests = RequestParser.parseReplicationRequests(buffer);
 
                 for (Request request : requests) {
-                    request.execute(client);
+                    CommandExecutor.getInstance().execute(request, client);
                 }
             }
         } catch (IOException e) {
@@ -160,7 +160,12 @@ public class SlaveReplicationHandler extends Thread {
             }
         }
         rdb.flip();
-        RequestParser.parseRdbFile(rdb);
+        CommandExecutor.getInstance().lock();
+        try {
+            RequestParser.parseRdbFile(rdb);
+        } finally {
+            CommandExecutor.getInstance().unlock();
+        }
     }
 
     private String readLine(Client client) throws IOException {
