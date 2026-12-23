@@ -1,5 +1,6 @@
 package requests;
 
+import javax.validation.constraints.NotNull;
 import requests.model.Client;
 import requests.model.Command;
 
@@ -7,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 public class AuthRequest implements Request {
+    @NotNull
     private final String password;
 
     public AuthRequest(String password) {

@@ -1,5 +1,7 @@
 package requests.master.keys;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -11,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class KeysMasterRequest extends AbstractRequest {
+    @NotNull
     private final String pattern;
 
     public KeysMasterRequest(String pattern) {

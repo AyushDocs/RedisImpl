@@ -1,5 +1,7 @@
 package requests.master.strings;
 
+import javax.validation.constraints.NotEmpty;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import repository.ValueType;
@@ -12,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MGetMasterRequest extends AbstractRequest {
+    @NotEmpty
     private final List<String> keys;
 
     public MGetMasterRequest(List<String> keys) {

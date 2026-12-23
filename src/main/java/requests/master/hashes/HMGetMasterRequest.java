@@ -1,5 +1,9 @@
 package requests.master.hashes;
 
+import javax.validation.constraints.NotEmpty;
+
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -10,7 +14,9 @@ import util.RespSerializer;
 import java.util.List;
 
 public class HMGetMasterRequest extends AbstractRequest {
+    @NotNull
     private final String hashKey;
+    @NotEmpty
     private final List<String> fields;
 
     public HMGetMasterRequest(String hashKey, List<String> fields) {

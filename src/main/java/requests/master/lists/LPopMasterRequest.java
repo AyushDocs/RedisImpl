@@ -1,5 +1,7 @@
 package requests.master.lists;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -18,6 +20,7 @@ import static util.RespConstants.EMPTY_RESP_ARRAY;
 import static util.RespConstants.NULL_BULK_STRING;
 
 public class LPopMasterRequest extends AbstractRequest {
+    @NotNull
     private final String listKey;
     private final Integer count;
 

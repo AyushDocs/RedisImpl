@@ -1,5 +1,6 @@
 package requests.slave.lists;
 
+import javax.validation.constraints.NotNull;
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -9,6 +10,7 @@ import requests.model.Command;
 import java.util.Objects;
 
 public class LPopSlaveRequest implements Request {
+    @NotNull
     private final String listKey;
     private final Integer count;
 

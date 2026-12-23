@@ -1,5 +1,9 @@
 package requests.master.lists;
 
+import javax.validation.constraints.NotEmpty;
+
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -16,7 +20,9 @@ import java.util.LinkedList;
 import java.util.List;
 
 public class RPushMasterRequest extends AbstractRequest {
+    @NotNull
     private final String listKey;
+    @NotEmpty
     private final List<String> elements;
 
     public RPushMasterRequest(String listKey, List<String> elements) {

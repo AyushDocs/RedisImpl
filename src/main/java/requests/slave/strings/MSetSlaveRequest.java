@@ -1,5 +1,6 @@
 package requests.slave.strings;
 
+import javax.validation.constraints.NotEmpty;
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -9,6 +10,7 @@ import requests.model.Command;
 import java.util.List;
 
 public class MSetSlaveRequest implements Request {
+    @NotEmpty
     private final List<String> keysAndValues;
 
     public MSetSlaveRequest(List<String> keysAndValues) {

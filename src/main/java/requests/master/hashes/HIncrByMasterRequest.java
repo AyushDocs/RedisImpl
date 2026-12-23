@@ -1,5 +1,7 @@
 package requests.master.hashes;
 
+import javax.validation.constraints.NotNull;
+
 import ds.Pair;
 import repository.RepositoryManager;
 import repository.Storage;
@@ -19,7 +21,9 @@ import java.util.List;
 import java.util.Optional;
 
 public class HIncrByMasterRequest extends AbstractRequest {
+    @NotNull
     private final String hashKey;
+    @NotNull
     private final String field;
     private final int increment;
     private boolean isSuccess;

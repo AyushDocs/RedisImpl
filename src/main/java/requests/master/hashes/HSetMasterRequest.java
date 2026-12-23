@@ -1,5 +1,9 @@
 package requests.master.hashes;
 
+import javax.validation.constraints.NotEmpty;
+
+import javax.validation.constraints.NotNull;
+
 import ds.Pair;
 import repository.RepositoryManager;
 import repository.Storage;
@@ -17,7 +21,9 @@ import java.util.LinkedList;
 import java.util.List;
 
 public class HSetMasterRequest extends AbstractRequest {
+    @NotNull
     private final String hashKey;
+    @NotEmpty
     private final List<Pair<String, String>> fieldsAndValues;
 
     public HSetMasterRequest(String hashKey, List<String> args) {

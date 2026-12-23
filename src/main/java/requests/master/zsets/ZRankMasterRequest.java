@@ -1,5 +1,7 @@
 package requests.master.zsets;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -10,7 +12,9 @@ import util.RespSerializer;
 import static util.RespConstants.NULL_BULK_STRING;
 
 public class ZRankMasterRequest extends AbstractRequest {
+    @NotNull
     private final String zSetKey;
+    @NotNull
     private final String member;
 
     public ZRankMasterRequest(String zSetKey, String member) {

@@ -1,5 +1,7 @@
 package requests.master.lists;
 
+import javax.validation.constraints.NotNull;
+import javax.validation.constraints.NotEmpty;
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -13,7 +15,9 @@ import java.io.IOException;
 import java.util.List;
 
 public class BLPopMasterRequest implements Request {
+    @NotEmpty
     private final List<String> keys;
+    @NotNull
     private final Long timeout;
 
     public BLPopMasterRequest(List<String> keys, Long timeout) {

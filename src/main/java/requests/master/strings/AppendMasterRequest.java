@@ -1,5 +1,7 @@
 package requests.master.strings;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import repository.ValueType;
@@ -17,7 +19,9 @@ import java.util.List;
 import static conf.constants.ErrorConstants.ERROR_WRONG_TYPE;
 
 public class AppendMasterRequest extends AbstractRequest {
+    @NotNull
     private final String key;
+    @NotNull
     private final String value;
     private boolean success;
 

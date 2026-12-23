@@ -1,5 +1,7 @@
 package requests.master.strings;
 
+import javax.validation.constraints.NotEmpty;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -15,6 +17,7 @@ import java.util.LinkedList;
 import java.util.List;
 
 public class DelMasterRequest extends AbstractRequest {
+    @NotEmpty
     private final List<String> keys;
 
     public DelMasterRequest(List<String> keys) {

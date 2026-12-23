@@ -1,5 +1,7 @@
 package requests.master.strings;
 
+import javax.validation.constraints.NotEmpty;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -17,6 +19,7 @@ import java.util.List;
 import static util.RespConstants.OK_SIMPLE_STRING;
 
 public class MSetMasterRequest extends AbstractRequest {
+    @NotEmpty
     private final List<String> keysAndValues;
 
     public MSetMasterRequest(List<String> keysAndValues) {

@@ -1,5 +1,7 @@
 package requests.master.geo;
 
+import javax.validation.constraints.NotNull;
+
 import ds.Location;
 import repository.RepositoryManager;
 import repository.Storage;
@@ -21,6 +23,7 @@ import java.util.Map;
 public class GeoAddMasterRequest extends AbstractRequest {
     private Location invalidLocation;
 
+    @NotNull
     private final String geoKey;
     private final Map<String, Location> locations;
 

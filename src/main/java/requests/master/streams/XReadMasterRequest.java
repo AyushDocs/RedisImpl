@@ -1,5 +1,7 @@
 package requests.master.streams;
 
+import javax.validation.constraints.NotEmpty;
+
 import ds.Entry;
 import ds.Pair;
 import exceptions.InvalidEntryIdException;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 public class XReadMasterRequest extends AbstractRequest {
+    @NotEmpty
     private final List<Pair<String, String>> streamKeysAndEntryIds;
 
     public XReadMasterRequest(List<String> args) {

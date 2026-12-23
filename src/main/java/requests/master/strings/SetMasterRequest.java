@@ -1,5 +1,6 @@
 package requests.master.strings;
 
+import javax.validation.constraints.NotNull;
 import repository.RepositoryManager;
 import repository.Storage;
 import repository.ValueType;
@@ -19,7 +20,9 @@ import static util.RespConstants.NULL_BULK_STRING;
 import static util.RespConstants.OK_SIMPLE_STRING;
 
 public class SetMasterRequest extends AbstractRequest {
+    @NotNull
     private final String key;
+    @NotNull
     private final String value;
     private final Long timeToExpireInMillis;
     private final boolean nx;

@@ -1,5 +1,6 @@
 package requests;
 
+import javax.validation.constraints.NotNull;
 import requests.model.Client;
 import requests.model.Command;
 import requests.model.Response;
@@ -12,6 +13,7 @@ import static util.RespConstants.QUEUED_SIMPLE_STRING;
 
 @Slf4j
 public abstract class AbstractRequest implements Request {
+    @NotNull
     protected final Command command;
 
     protected AbstractRequest(Command command) {

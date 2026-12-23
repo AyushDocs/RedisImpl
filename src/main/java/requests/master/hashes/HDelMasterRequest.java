@@ -1,5 +1,9 @@
 package requests.master.hashes;
 
+import javax.validation.constraints.NotEmpty;
+
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -15,7 +19,9 @@ import java.util.LinkedList;
 import java.util.List;
 
 public class HDelMasterRequest extends AbstractRequest {
+    @NotNull
     private final String hashKey;
+    @NotEmpty
     private final List<String> fields;
 
     public HDelMasterRequest(String hashKey, List<String> fields) {

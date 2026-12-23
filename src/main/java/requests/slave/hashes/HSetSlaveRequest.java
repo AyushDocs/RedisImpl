@@ -1,5 +1,7 @@
 package requests.slave.hashes;
 
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotNull;
 import ds.Pair;
 import repository.RepositoryManager;
 import repository.Storage;
@@ -12,7 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class HSetSlaveRequest implements Request {
+    @NotNull
     private final String hashKey;
+    @NotEmpty
     private final List<Pair<String, String>> fieldsAndValues;
 
     public HSetSlaveRequest(String hashKey, List<String> args) {

@@ -1,5 +1,7 @@
 package requests.slave.lists;
 
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotNull;
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -9,7 +11,9 @@ import requests.model.Command;
 import java.util.List;
 
 public class RPushSlaveRequest implements Request {
+    @NotNull
     private final String listKey;
+    @NotEmpty
     private final List<String> elements;
 
     public RPushSlaveRequest(String listKey, List<String> elements) {

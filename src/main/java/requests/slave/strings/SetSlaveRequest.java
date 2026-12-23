@@ -1,5 +1,6 @@
 package requests.slave.strings;
 
+import javax.validation.constraints.NotNull;
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -7,7 +8,9 @@ import requests.model.Client;
 import requests.model.Command;
 
 public class SetSlaveRequest implements Request {
+    @NotNull
     private final String key;
+    @NotNull
     private final String value;
     private final Long timeToExpireInMillis;
 

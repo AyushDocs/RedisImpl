@@ -1,5 +1,7 @@
 package requests.master.zsets;
 
+import javax.validation.constraints.NotNull;
+
 
 import repository.RepositoryManager;
 import repository.Storage;
@@ -13,6 +15,7 @@ import java.util.List;
 import static util.RespConstants.EMPTY_RESP_ARRAY;
 
 public class ZRangeMasterRequest extends AbstractRequest {
+    @NotNull
     private final String zSetKey;
     private final int startIdx;
     private final int endIdx;

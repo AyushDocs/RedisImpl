@@ -1,5 +1,7 @@
 package requests.master.hashes;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -10,7 +12,9 @@ import util.RespSerializer;
 import java.util.Optional;
 
 public class HExistsMasterRequest extends AbstractRequest {
+    @NotNull
     private final String hashKey;
+    @NotNull
     private final String field;
 
     public HExistsMasterRequest(String hashKey, String field) {

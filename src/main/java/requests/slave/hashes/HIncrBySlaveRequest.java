@@ -1,5 +1,6 @@
 package requests.slave.hashes;
 
+import javax.validation.constraints.NotNull;
 import ds.Pair;
 import repository.RepositoryManager;
 import repository.Storage;
@@ -12,7 +13,9 @@ import java.util.List;
 import java.util.Optional;
 
 public class HIncrBySlaveRequest implements Request {
+    @NotNull
     private final String hashKey;
+    @NotNull
     private final String field;
     private final int increment;
 

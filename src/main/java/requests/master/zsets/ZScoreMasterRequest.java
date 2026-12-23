@@ -1,5 +1,7 @@
 package requests.master.zsets;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -12,7 +14,9 @@ import java.math.BigDecimal;
 import static util.RespConstants.NULL_BULK_STRING;
 
 public class ZScoreMasterRequest extends AbstractRequest {
+    @NotNull
     private final String zSetKey;
+    @NotNull
     private final String member;
 
     public ZScoreMasterRequest(String zSetKey, String member) {

@@ -1,5 +1,6 @@
 package requests.slave.zsets;
 
+import javax.validation.constraints.NotNull;
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -7,7 +8,9 @@ import requests.model.Client;
 import requests.model.Command;
 
 public class ZAddSlaveRequest  implements Request {
+    @NotNull
     private final String zSetKey;
+    @NotNull
     private final String member;
     private final double score;
 

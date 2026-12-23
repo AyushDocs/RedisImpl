@@ -1,5 +1,7 @@
 package requests.master.hashes;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -10,6 +12,7 @@ import util.RespSerializer;
 import java.util.List;
 
 public class HValsMasterRequest extends AbstractRequest {
+    @NotNull
     private final String hashKey;
 
     public HValsMasterRequest(String hashKey) {

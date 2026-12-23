@@ -1,5 +1,7 @@
 package requests.master.geo;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -13,8 +15,11 @@ import util.RespSerializer;
 import static util.RespConstants.NULL_BULK_STRING;
 
 public class GeoDistMasterRequest extends AbstractRequest {
+    @NotNull
     private final String geoKey;
+    @NotNull
     private final String member1;
+    @NotNull
     private final String member2;
 
     public GeoDistMasterRequest(String geoKey, String member1, String member2) {

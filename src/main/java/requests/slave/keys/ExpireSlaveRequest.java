@@ -1,11 +1,13 @@
 package requests.slave.keys;
 
+import javax.validation.constraints.NotNull;
 import repository.RepositoryManager;
 import requests.Request;
 import requests.model.Client;
 import requests.model.Command;
 
 public class ExpireSlaveRequest implements Request {
+    @NotNull
     private final String key;
     private final long delayMillis;
     private final Command command;

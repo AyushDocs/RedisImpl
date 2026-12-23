@@ -1,5 +1,7 @@
 package requests.master.strings;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -17,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 
 public class IncrMasterRequest extends AbstractRequest {
+    @NotNull
     private final String key;
     private boolean isSuccess;
 

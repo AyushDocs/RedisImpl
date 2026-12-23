@@ -1,5 +1,6 @@
 package requests.master.pubsub;
 
+import javax.validation.constraints.NotNull;
 import requests.Request;
 import requests.model.Client;
 import requests.model.Command;
@@ -14,6 +15,7 @@ import java.io.IOException;
 import java.util.List;
 
 public class SubscribeRequest implements Request {
+    @NotNull
     private final String channelName;
 
     public SubscribeRequest(String channelName) {

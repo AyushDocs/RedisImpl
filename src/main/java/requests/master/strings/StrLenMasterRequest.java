@@ -1,5 +1,7 @@
 package requests.master.strings;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import repository.ValueType;
@@ -14,6 +16,7 @@ import java.util.Optional;
 import static conf.constants.ErrorConstants.ERROR_WRONG_TYPE;
 
 public class StrLenMasterRequest extends AbstractRequest {
+    @NotNull
     private final String key;
 
     public StrLenMasterRequest(String key) {

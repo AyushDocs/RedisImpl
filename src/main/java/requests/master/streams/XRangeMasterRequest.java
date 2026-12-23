@@ -1,5 +1,7 @@
 package requests.master.streams;
 
+import javax.validation.constraints.NotNull;
+
 import ds.Entry;
 import exceptions.InvalidEntryIdException;
 import repository.RepositoryManager;
@@ -15,8 +17,11 @@ import static conf.constants.ErrorConstants.ERROR_ZERO_STREAM_ENTRY_ID;
 import java.util.List;
 
 public class XRangeMasterRequest extends AbstractRequest  {
+    @NotNull
     private final String streamKey;
+    @NotNull
     private final String startEntryId;
+    @NotNull
     private final String endEntryId;
 
     public XRangeMasterRequest(String streamKey, String startEntryId, String endEntryId) {

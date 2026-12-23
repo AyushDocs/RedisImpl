@@ -1,5 +1,7 @@
 package requests.master;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.ValueType;
 import requests.AbstractRequest;
@@ -7,6 +9,7 @@ import requests.model.Command;
 import requests.model.Response;
 
 public class TypeMasterCommand extends AbstractRequest {
+    @NotNull
     private final String key;
 
     public TypeMasterCommand(String key) {

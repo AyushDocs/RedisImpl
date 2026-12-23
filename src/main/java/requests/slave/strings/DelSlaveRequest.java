@@ -1,5 +1,6 @@
 package requests.slave.strings;
 
+import javax.validation.constraints.NotEmpty;
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -9,6 +10,7 @@ import requests.model.Command;
 import java.util.List;
 
 public class DelSlaveRequest implements Request {
+    @NotEmpty
     private final List<String> keys;
 
     public DelSlaveRequest(List<String> keys) {

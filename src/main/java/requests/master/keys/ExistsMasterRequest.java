@@ -1,5 +1,7 @@
 package requests.master.keys;
 
+import javax.validation.constraints.NotEmpty;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -10,6 +12,7 @@ import util.RespSerializer;
 import java.util.List;
 
 public class ExistsMasterRequest extends AbstractRequest {
+    @NotEmpty
     private final List<String> keys;
 
     public ExistsMasterRequest(List<String> keys) {

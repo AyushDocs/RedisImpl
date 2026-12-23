@@ -1,5 +1,7 @@
 package requests.master.zsets;
 
+import javax.validation.constraints.NotNull;
+
 
 import repository.RepositoryManager;
 import repository.Storage;
@@ -15,7 +17,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 public class ZAddMasterRequest extends AbstractRequest {
+    @NotNull
     private final String zSetKey;
+    @NotNull
     private final String member;
     private final double score;
 

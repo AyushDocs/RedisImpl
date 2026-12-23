@@ -1,5 +1,7 @@
 package requests.master.keys;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import requests.AbstractRequest;
 import requests.model.Client;
@@ -13,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 public class PersistMasterRequest extends AbstractRequest {
+    @NotNull
     private final String key;
     private boolean success;
 

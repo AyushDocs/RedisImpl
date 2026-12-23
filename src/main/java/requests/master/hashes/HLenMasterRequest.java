@@ -1,5 +1,7 @@
 package requests.master.hashes;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -8,6 +10,7 @@ import requests.model.Response;
 import util.RespSerializer;
 
 public class HLenMasterRequest extends AbstractRequest {
+    @NotNull
     private final String hashKey;
 
     public HLenMasterRequest(String hashKey) {

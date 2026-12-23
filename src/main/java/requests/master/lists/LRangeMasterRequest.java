@@ -1,5 +1,7 @@
 package requests.master.lists;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -12,6 +14,7 @@ import java.util.List;
 import static util.RespConstants.EMPTY_RESP_ARRAY;
 
 public class LRangeMasterRequest extends AbstractRequest {
+    @NotNull
     private final String listKey;
     private final int startIdx;
     private final int endIdx;

@@ -1,5 +1,7 @@
 package requests;
 
+import javax.validation.constraints.NotNull;
+
 import requests.model.Command;
 import requests.model.Response;
 import util.RespSerializer;
@@ -9,6 +11,7 @@ import java.util.Locale;
 import static util.RespConstants.OK_SIMPLE_STRING;
 
 public class ClientRequest extends AbstractRequest {
+    @NotNull
     private final String subCommand;
 
     public ClientRequest(String subCommand) {

@@ -1,5 +1,9 @@
 package requests.master.streams;
 
+import javax.validation.constraints.NotEmpty;
+
+import javax.validation.constraints.NotNull;
+
 import ds.Pair;
 import exceptions.InvalidEntryIdException;
 import repository.RepositoryManager;
@@ -16,8 +20,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class XAddMasterRequest extends AbstractRequest {
+    @NotNull
     private final String streamKey;
+    @NotNull
     private final String entryId;
+    @NotEmpty
     private final List<Pair<String, String>> keysAndValues;
 
     public XAddMasterRequest(String streamKey, String entryId, List<String> args) {

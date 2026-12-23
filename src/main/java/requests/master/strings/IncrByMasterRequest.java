@@ -1,5 +1,7 @@
 package requests.master.strings;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import repository.ValueType;
@@ -19,8 +21,10 @@ import static conf.constants.ErrorConstants.ERROR_NOT_AN_INTEGER;
 import static conf.constants.ErrorConstants.ERROR_WRONG_TYPE;
 
 public class IncrByMasterRequest extends AbstractRequest {
+    @NotNull
     private final String key;
     private final long delta;
+    @NotNull
     private final String operand;
     private boolean success;
 

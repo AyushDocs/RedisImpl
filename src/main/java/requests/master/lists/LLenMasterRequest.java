@@ -1,5 +1,7 @@
 package requests.master.lists;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -8,6 +10,7 @@ import requests.model.Response;
 import util.RespSerializer;
 
 public class LLenMasterRequest extends AbstractRequest {
+    @NotNull
     private final String listKey;
 
     public LLenMasterRequest(String listKey) {

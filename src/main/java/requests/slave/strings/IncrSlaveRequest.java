@@ -1,5 +1,6 @@
 package requests.slave.strings;
 
+import javax.validation.constraints.NotNull;
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -9,6 +10,7 @@ import requests.model.Command;
 import java.util.Optional;
 
 public class IncrSlaveRequest implements Request {
+    @NotNull
     private final String key;
 
     public IncrSlaveRequest(String key) {

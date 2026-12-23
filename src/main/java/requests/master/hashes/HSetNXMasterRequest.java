@@ -1,5 +1,7 @@
 package requests.master.hashes;
 
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -15,8 +17,11 @@ import java.util.LinkedList;
 import java.util.List;
 
 public class HSetNXMasterRequest extends AbstractRequest {
+    @NotNull
     private final String hashKey;
+    @NotNull
     private final String field;
+    @NotNull
     private final String value;
 
     public HSetNXMasterRequest(String hashKey, String field, String value) {

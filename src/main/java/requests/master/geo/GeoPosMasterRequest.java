@@ -1,5 +1,9 @@
 package requests.master.geo;
 
+import javax.validation.constraints.NotEmpty;
+
+import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.AbstractRequest;
@@ -14,7 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class GeoPosMasterRequest extends AbstractRequest {
+    @NotNull
     private final String geoKey;
+    @NotEmpty
     private final List<String> members;
 
     public GeoPosMasterRequest(String geoKey, List<String> members) {

@@ -1,11 +1,13 @@
 package requests.slave.keys;
 
+import javax.validation.constraints.NotNull;
 import repository.RepositoryManager;
 import requests.Request;
 import requests.model.Client;
 import requests.model.Command;
 
 public class PersistSlaveRequest implements Request {
+    @NotNull
     private final String key;
 
     public PersistSlaveRequest(String key) {
