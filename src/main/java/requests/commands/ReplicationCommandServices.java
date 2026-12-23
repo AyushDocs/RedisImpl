@@ -9,12 +9,11 @@ import requests.slave.repl.ReplConfSlaveRequest;
 import requests.slave.strings.SetSlaveRequest;
 
 import java.util.List;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 @Component(contexts = CommandContext.REPLICATION)
 public final class ReplicationCommandServices {
-
-    private ReplicationCommandServices() {
-    }
 
     @Command("REPLCONF")
     static final class ReplConfService implements RequestCreator {

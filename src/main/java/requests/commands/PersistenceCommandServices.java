@@ -24,12 +24,11 @@ import requests.slave.zsets.ZAddSlaveRequest;
 import requests.slave.zsets.ZRemSlaveRequest;
 
 import java.util.List;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 @Component(contexts = {CommandContext.REPLICATION, CommandContext.AOF})
 public final class PersistenceCommandServices {
-
-    private PersistenceCommandServices() {
-    }
 
     @Command("DEL")
     static final class DelService implements RequestCreator {

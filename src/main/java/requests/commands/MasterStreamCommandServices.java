@@ -10,12 +10,11 @@ import requests.master.streams.XRangeMasterRequest;
 import requests.master.streams.XReadMasterRequest;
 
 import java.util.List;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 @MasterCommandComponent
 public final class MasterStreamCommandServices {
-
-    private MasterStreamCommandServices() {
-    }
 
     @Command("XADD")
     static final class XAddService implements RequestCreator {

@@ -9,11 +9,11 @@ import requests.slave.strings.SetSlaveRequest;
 
 import java.util.List;
 
-@Component(contexts = CommandContext.AOF)
-public final class AofCommandServices {
+import lombok.NoArgsConstructor;
 
-    private AofCommandServices() {
-    }
+@Component(contexts = CommandContext.AOF)
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+public final class AofCommandServices {
 
     @Command("SET")
     static final class SetService implements RequestCreator {

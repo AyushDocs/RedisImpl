@@ -12,11 +12,11 @@ import requests.master.lists.RPushMasterRequest;
 
 import java.util.List;
 
-@MasterCommandComponent
-public final class MasterListCommandServices {
+import lombok.NoArgsConstructor;
 
-    private MasterListCommandServices() {
-    }
+@MasterCommandComponent
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+public final class MasterListCommandServices {
 
     @Command("RPUSH")
     static final class RPushService implements RequestCreator {

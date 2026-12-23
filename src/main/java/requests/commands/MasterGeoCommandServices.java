@@ -11,11 +11,11 @@ import requests.master.geo.GeoPosMasterRequest;
 
 import java.util.List;
 
-@MasterCommandComponent
-public final class MasterGeoCommandServices {
+import lombok.NoArgsConstructor;
 
-    private MasterGeoCommandServices() {
-    }
+@MasterCommandComponent
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+public final class MasterGeoCommandServices {
 
     @Command("GEOADD")
     static final class GeoAddService implements RequestCreator {

@@ -14,12 +14,11 @@ import requests.master.strings.SetMasterRequest;
 
 import java.util.List;
 import java.util.Locale;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 @MasterCommandComponent
 public final class MasterStringCommandServices {
-
-    private MasterStringCommandServices() {
-    }
 
     @Command("SET")
     static final class SetService implements RequestCreator {

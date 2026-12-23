@@ -8,12 +8,11 @@ import requests.RequestCreator;
 import requests.slave.InfoSlaveRequest;
 
 import java.util.List;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 @Component(contexts = CommandContext.SLAVE)
 public final class SlaveCommandServices {
-
-    private SlaveCommandServices() {
-    }
 
     @Command("INFO")
     static final class InfoService implements RequestCreator {

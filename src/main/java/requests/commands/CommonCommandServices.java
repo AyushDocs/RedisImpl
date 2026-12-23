@@ -34,12 +34,11 @@ import requests.master.zsets.ZRangeMasterRequest;
 import requests.master.zsets.ZScoreMasterRequest;
 
 import java.util.List;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 @Component(contexts = {CommandContext.MASTER, CommandContext.SLAVE})
 public final class CommonCommandServices {
-
-    private CommonCommandServices() {
-    }
 
     @Command("AUTH")
     static final class AuthService implements RequestCreator {

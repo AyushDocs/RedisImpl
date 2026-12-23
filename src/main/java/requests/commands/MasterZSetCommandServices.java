@@ -1,6 +1,5 @@
 package requests.commands;
 
-import requests.CommandContext;
 import requests.MasterCommandComponent;
 import requests.Command;
 import requests.Request;
@@ -10,12 +9,11 @@ import requests.master.zsets.ZRankMasterRequest;
 import requests.master.zsets.ZRemMasterRequest;
 
 import java.util.List;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 @MasterCommandComponent
 public final class MasterZSetCommandServices {
-
-    private MasterZSetCommandServices() {
-    }
 
     @Command("ZADD")
     static final class ZAddService implements RequestCreator {

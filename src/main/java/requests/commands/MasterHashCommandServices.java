@@ -1,6 +1,5 @@
 package requests.commands;
 
-import requests.CommandContext;
 import requests.MasterCommandComponent;
 import requests.Command;
 import requests.Request;
@@ -12,11 +11,11 @@ import requests.master.hashes.HSetNXMasterRequest;
 
 import java.util.List;
 
-@MasterCommandComponent
-public final class MasterHashCommandServices {
+import lombok.NoArgsConstructor;
 
-    private MasterHashCommandServices() {
-    }
+@MasterCommandComponent
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+public final class MasterHashCommandServices {
 
     @Command("HSET")
     static final class HSetService implements RequestCreator {

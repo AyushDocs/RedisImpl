@@ -1,6 +1,5 @@
 package requests.commands;
 
-import requests.CommandContext;
 import requests.MasterCommandComponent;
 import requests.Command;
 import requests.Request;
@@ -12,11 +11,11 @@ import requests.master.repl.ReplConfMasterRequest;
 
 import java.util.List;
 
-@MasterCommandComponent
-public final class MasterServerCommandServices {
+import lombok.NoArgsConstructor;
 
-    private MasterServerCommandServices() {
-    }
+@MasterCommandComponent
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+public final class MasterServerCommandServices {
 
     @Command("INFO")
     static final class InfoService implements RequestCreator {

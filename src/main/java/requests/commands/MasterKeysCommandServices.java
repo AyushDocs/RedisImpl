@@ -11,11 +11,11 @@ import requests.master.keys.PersistMasterRequest;
 
 import java.util.List;
 
-@MasterCommandComponent
-public final class MasterKeysCommandServices {
+import lombok.NoArgsConstructor;
 
-    private MasterKeysCommandServices() {
-    }
+@MasterCommandComponent
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
+public final class MasterKeysCommandServices {
 
     @Command("FLUSHALL")
     static final class FlushAllService implements RequestCreator {

@@ -1,6 +1,5 @@
 package requests.commands;
 
-import requests.CommandContext;
 import requests.MasterCommandComponent;
 import requests.Command;
 import requests.Request;
@@ -10,12 +9,11 @@ import requests.master.txn.ExecMasterRequest;
 import requests.master.txn.MultiMasterRequest;
 
 import java.util.List;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 @MasterCommandComponent
 public final class MasterTxnCommandServices {
-
-    private MasterTxnCommandServices() {
-    }
 
     @Command("MULTI")
     static final class MultiService implements RequestCreator {
