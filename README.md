@@ -18,7 +18,7 @@ This project implements core Redis functionality from scratch, focusing on perfo
 - **Pub/Sub messaging**
 - **Streams**
 - **Transactions**
-- **Asynchronous Master–Slave Replication**
+- **Full-resync replication from an RDB snapshot (no partial resync yet)**
 - **Append-Only File (AOF) Persistence**
 - **Redis-compatible RDB snapshots** for strings, lists, hashes, sorted sets, and streams
 
@@ -27,8 +27,8 @@ sorted sets, and streams, including expiries on all supported types.
 Unsupported object encodings and databases other than DB 0 are rejected rather
 than silently discarded. On startup, the master prefers a non-empty `aof.txt`
 and falls back to `dump.rdb` only when the AOF is missing or empty; `DATA_DIR`
-defaults to `./data`. The master also sends its current supported RDB snapshot
-during full replication sync. See [Runtime behavior and
+defaults to `./data`. Full-resync replication from an RDB snapshot (no partial
+resync yet) is supported. See [Runtime behavior and
 limitations](#runtime-behavior-and-limitations) for the exact guarantees.
 
 When `REDIS_PASSWORD` is set, clients must authenticate with `AUTH <password>`
@@ -204,9 +204,12 @@ See [Key expiry](#key-expiry) below for details.
   buffer growth.
 - A partial command (including a TCP-fragmented request) or a payload larger
   than the buffer raises an unchecked `BufferUnderflowException` from
-  `RespDeserializer`; the loop only catches `IOException`, so this escapes and
-  terminates the event-loop thread. Bulk lengths are allocated before bounds
-  validation, so an oversized declared length can also exhaust memory.
+  `RespDeserializer`. Per-client handling catches `Exception`, closes that
+  client's connection, and continues with other clients, so malformed or
+  fragmented input no longer terminates the server; it still is not buffered
+  across reads, so the client is disconnected. Bulk lengths are allocated
+  before bounds validation, so an oversized declared length can still throw
+  `OutOfMemoryError` (not caught by `Exception`) and crash the JVM.
 - Response writes call `SocketChannel.write` once and ignore the returned byte
   count. Slow clients do not block other clients, but their
   responses/messages can be silently truncated or dropped; there is no
@@ -225,11 +228,11 @@ See [Key expiry](#key-expiry) below for details.
   With the default `EVERY_SEC` policy, writes are buffered for up to one second;
   a hard crash can lose unflushed writes.
 - If an AOF line is malformed or cannot be applied, loading throws
-  `IOException` with the line number and startup fails instead of silently
-  falling back to `dump.rdb`. A corrupt RDB also fails startup. There is no
-  truncated-AOF recovery: AOF lines have no framing/checksum, so a truncation
-  that still parses as a valid command (for example cutting a value token
-  short) cannot be detected.
+  `IOException` with the line number and startup fails with exit status 1
+  instead of silently falling back to `dump.rdb`. A corrupt RDB also fails
+  startup. There is no truncated-AOF recovery: AOF lines have no
+  framing/checksum, so a truncation that still parses as a valid command (for
+  example cutting a value token short) cannot be detected.
 - AOF lines are space-delimited (`SET key value ...`), so values containing
   spaces are not round-tripped, and TTL-bearing commands are replayed as
   relative delays rather than absolute deadlines.
@@ -248,16 +251,16 @@ See [Key expiry](#key-expiry) below for details.
 - Expiry is propagated and AOF-logged as a relative delay (the original
   `EXPIRE`/`PEXPIRE` argument), so replay/replication timing can drift from the
   original wall-clock deadline. RDB stores absolute expiry timestamps and drops
-  already-expired keys on save/load. `INCR` currently replaces the string with a
-  no-expiry value (clearing an existing TTL), whereas `INCRBY` preserves the
-  remaining TTL.
+  already-expired keys on save/load. `INCR` and `INCRBY` preserve the remaining
+  TTL.
 
 ### Tested client coverage
 
-- There is no automated compatibility suite using the real `redis-cli`. The
-  Docker healthcheck only runs `redis-cli ... PING` (expecting `PONG`).
-  `ServerIntegrationTest` uses a small custom RESP client, not `redis-cli`
-  (one test sends `CLIENT SETINFO lib-name redis-cli` as a protocol stub check).
+- Covered by 7 integration tests using a custom RESP client, not the real
+  `redis-cli`. There is no automated compatibility suite using the real
+  `redis-cli`. The Docker healthcheck only runs `redis-cli ... PING` (expecting
+  `PONG`). `ServerIntegrationTest` uses a small custom RESP client (one test
+  sends `CLIENT SETINFO lib-name redis-cli` as a protocol stub check).
 - Socket-level integration tests exercise: `PING`, `PING hello`,
   `CLIENT SETINFO`, `HELLO`, `HELLO 3`, `SELECT 0`, rejected `SELECT 1`,
   `SET`/`GET`, `MSET`/`MGET`, `APPEND`, `STRLEN`, `INCRBY`, `DECRBY`, `EXISTS`,
