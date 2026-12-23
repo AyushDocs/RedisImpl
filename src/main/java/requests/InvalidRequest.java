@@ -1,6 +1,7 @@
 package requests;
 
 import javax.validation.constraints.NotEmpty;
+
 import requests.model.Client;
 import requests.model.Command;
 
@@ -11,6 +12,19 @@ import java.util.List;
 import conf.constants.ErrorConstants;
 
 public class InvalidRequest implements Request {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     @NotEmpty
     private final List<String> args;
 

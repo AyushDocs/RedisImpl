@@ -6,7 +6,7 @@ import util.RespSerializer;
 
 import java.util.List;
 
-public class HelloRequest extends AbstractRequest {
+public class HelloRequest extends AbstractRequest implements NoAuthRequired {
     private final boolean resp3;
 
     public HelloRequest(String version) {

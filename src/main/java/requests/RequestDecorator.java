@@ -1,7 +1,9 @@
 package requests;
 
 import javax.validation.constraints.NotNull;
+
 import javax.validation.Valid;
+
 import requests.model.Client;
 import requests.model.Command;
 
@@ -12,6 +14,7 @@ public abstract class RequestDecorator implements Request {
     @NotNull
     @Valid
     protected final Request delegate;
+    private Client client;
 
     protected RequestDecorator(Request delegate) {
         this.delegate = delegate;
@@ -24,6 +27,16 @@ public abstract class RequestDecorator implements Request {
     @Override
     public Command getCommand() {
         return delegate.getCommand();
+    }
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
     }
 
     @Override

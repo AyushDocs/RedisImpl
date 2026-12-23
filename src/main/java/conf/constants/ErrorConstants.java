@@ -23,6 +23,14 @@ public class ErrorConstants {
 
     public static final String ERROR_INVALID_COORDINATES = "-ERR invalid longitude,latitude pair %s,%s\r\n";
 
+    public static final String RATE_LIMIT_ERROR = "-ERR rate limit exceeded\r\n";
+    public static final String NO_PASSWORD_ERROR =
+            "-ERR AUTH called without any password configured\r\n";
+    public static final String WRONG_PASSWORD_ERROR =
+            "-WRONGPASS invalid username-password pair\r\n";
+    public static final String NOAUTH_ERROR =
+            "-NOAUTH Authentication required.\r\n";
+
     // Private constructor to prevent instantiations
     private ErrorConstants() {}
 }

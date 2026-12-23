@@ -11,6 +11,19 @@ import static conf.constants.ErrorConstants.ERROR_DISCARD_WITHOUT_MULTI;
 import static util.RespConstants.OK_SIMPLE_STRING;
 
 public class DiscardMasterRequest implements Request {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     public DiscardMasterRequest() {
     }
 

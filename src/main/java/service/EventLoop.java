@@ -6,6 +6,7 @@ import repository.RepositoryManager;
 import requests.Request;
 import requests.chain.RequestHandlerChain;
 import requests.model.Client;
+import requests.model.Response;
 import util.RequestParser;
 
 import java.io.IOException;
@@ -97,7 +98,8 @@ public class EventLoop {
 
                             for (Request request : requests) {
                                 try {
-                                    handlerChain.handle(request, client);
+                                    request.setClient(client);
+                                    handlerChain.doFilter(request, new Response());
                                 } catch (IOException e) {
                                     log.debug("Client request failed", e);
                                     closeClient(key, client);

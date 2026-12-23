@@ -1,6 +1,7 @@
 package requests;
 
 import javax.validation.constraints.NotNull;
+
 import requests.model.Client;
 import requests.model.Command;
 import requests.model.Response;
@@ -15,6 +16,7 @@ import static util.RespConstants.QUEUED_SIMPLE_STRING;
 public abstract class AbstractRequest implements Request {
     @NotNull
     protected final Command command;
+    private Client client;
 
     protected AbstractRequest(Command command) {
         this.command = command;
@@ -23,6 +25,16 @@ public abstract class AbstractRequest implements Request {
     @Override
     public Command getCommand() {
         return command;
+    }
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
     }
 
     @Override

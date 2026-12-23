@@ -1,6 +1,7 @@
 package requests.slave.hashes;
 
 import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -10,6 +11,19 @@ import requests.model.Command;
 import java.io.IOException;
 
 public class HSetNXSlaveRequest implements Request {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     @NotNull
     private final String hashKey;
     @NotNull

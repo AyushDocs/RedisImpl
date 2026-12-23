@@ -1,6 +1,7 @@
 package requests.slave.strings;
 
 import javax.validation.constraints.NotNull;
+
 import repository.RepositoryManager;
 import repository.Storage;
 import requests.Request;
@@ -8,6 +9,19 @@ import requests.model.Client;
 import requests.model.Command;
 
 public class SetSlaveRequest implements Request {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     @NotNull
     private final String key;
     @NotNull

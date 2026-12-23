@@ -8,7 +8,20 @@ import java.io.IOException;
 
 import static util.RespConstants.OK_SIMPLE_STRING;
 
-public class QuitRequest implements Request {
+public class QuitRequest implements Request, NoAuthRequired {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     @Override
     public Command getCommand() {
         return Command.of("QUIT");

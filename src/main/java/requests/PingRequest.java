@@ -12,6 +12,19 @@ import static conf.constants.Constants.PONG;
 import static util.RespConstants.PONG_SIMPLE_STRING;
 
 public class PingRequest implements Request {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     private final String message;
 
     public PingRequest() {

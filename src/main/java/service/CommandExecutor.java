@@ -18,6 +18,10 @@ public final class CommandExecutor {
         return INSTANCE;
     }
 
+    public void execute(Request request) throws IOException {
+        execute(request, request.getClient());
+    }
+
     public void execute(Request request, Client client) throws IOException {
         lock.lock();
         try {

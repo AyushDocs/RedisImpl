@@ -1,6 +1,7 @@
 package requests;
 
 import javax.validation.constraints.NotNull;
+
 import requests.model.Client;
 import requests.model.Command;
 
@@ -8,6 +9,19 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 public class AuthRequest implements Request {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     @NotNull
     private final String password;
 

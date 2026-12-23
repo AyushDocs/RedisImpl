@@ -1,6 +1,7 @@
 package requests;
 
 import javax.validation.constraints.NotEmpty;
+
 import requests.model.Client;
 import requests.model.Command;
 import requests.model.Response;
@@ -13,6 +14,19 @@ import java.util.stream.Collectors;
 import conf.constants.ErrorConstants;
 
 public class UnsupportedRequest implements Request {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     @NotEmpty
     private final List<String> args;
 

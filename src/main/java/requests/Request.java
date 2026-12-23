@@ -8,5 +8,9 @@ import java.io.IOException;
 public interface Request {
     Command getCommand();
 
+    Client getClient();
+
+    void setClient(Client client);
+
     void execute(Client client) throws IOException;
 }

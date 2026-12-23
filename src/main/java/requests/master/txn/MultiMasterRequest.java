@@ -13,6 +13,19 @@ import static util.RespConstants.OK_SIMPLE_STRING;
 
 public class MultiMasterRequest implements Request {
 
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
+
     public MultiMasterRequest() {
     }
 

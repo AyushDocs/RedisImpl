@@ -16,6 +16,19 @@ import static util.RespConstants.ASTERISK;
 import static util.RespConstants.CRLF;
 
 public class ExecMasterRequest implements Request {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     public ExecMasterRequest() {
     }
 

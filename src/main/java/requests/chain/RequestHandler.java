@@ -1,13 +1,16 @@
 package requests.chain;
 
 import requests.Request;
-import requests.model.Client;
+import requests.model.Response;
 
 import java.io.IOException;
 
 public interface RequestHandler {
 
-    boolean handle(Request request, Client client) throws IOException;
+    boolean doFilter(Request request, Response response, Next next) throws IOException;
 
-    RequestHandler setNext(RequestHandler next);
+    @FunctionalInterface
+    interface Next {
+        boolean doFilter(Request request, Response response) throws IOException;
+    }
 }

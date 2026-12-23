@@ -6,6 +6,19 @@ import requests.model.Client;
 import requests.model.Command;
 
 public class FlushSlaveRequest implements Request {
+
+    private Client client;
+
+    @Override
+    public Client getClient() {
+        return client;
+    }
+
+    @Override
+    public void setClient(Client client) {
+        this.client = client;
+    }
+
     private final Command command;
 
     public FlushSlaveRequest(Command command) {

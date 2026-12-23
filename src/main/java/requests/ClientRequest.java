@@ -10,7 +10,7 @@ import java.util.Locale;
 
 import static util.RespConstants.OK_SIMPLE_STRING;
 
-public class ClientRequest extends AbstractRequest {
+public class ClientRequest extends AbstractRequest implements NoAuthRequired {
     @NotNull
     private final String subCommand;
 
