@@ -68,7 +68,9 @@ public class IncrByMasterRequest extends AbstractRequest {
     @Override
     public void postExecute(Client ignored) {
         if (!success) return;
-        List<String> requestParts = List.of(command.getName(), key, operand);
+        List<String> requestParts = Command.of("INCR").equals(command)
+                ? List.of(command.getName(), key)
+                : List.of(command.getName(), key, operand);
         byte[] request = RespSerializer.asArray(requestParts).getBytes(StandardCharsets.UTF_8);
         MasterReplicationHandler.getInstance().propagateRequests(request);
         AOFPersistenceHandler.getInstance().appendRequest(String.join(" ", requestParts));

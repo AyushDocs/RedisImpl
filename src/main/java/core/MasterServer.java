@@ -39,6 +39,7 @@ public class MasterServer extends Server {
             EventLoop.getInstance().start();
         } catch (IOException e) {
             log.error("Exception while running redis master server.", e);
+            System.exit(1);
         } finally {
             if (persistenceReady) {
                 AOFPersistenceHandler.getInstance().flush();

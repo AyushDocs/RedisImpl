@@ -70,44 +70,42 @@ public class EventLoop {
                     } else if (key.isReadable()) {
                         SocketChannel socketChannel = (SocketChannel) key.channel();
                         Client client = (Client) key.attachment();
-                        ByteBuffer buffer = client.getBuffer();
-
-                        int read;
                         try {
-                            read = socketChannel.read(buffer);
+                            ByteBuffer buffer = client.getBuffer();
+
+                            int read = socketChannel.read(buffer);
                             if (read == -1) {
                                 closeClient(key, client);
                                 continue;
                             }
-                        } catch (IOException e) {
-                            log.debug("Client connection read failed", e);
-                            closeClient(key, client);
-                            continue;
-                        }
 
-                        CommandExecutor.getInstance().lock();
-                        try {
-                            List<Request> requests;
+                            CommandExecutor.getInstance().lock();
                             try {
-                                requests = handleRequests(client);
-                            } catch (IOException e) {
-                                log.debug("Invalid request from client", e);
-                                closeClient(key, client);
-                                continue;
-                            }
-
-                            for (Request request : requests) {
+                                List<Request> requests;
                                 try {
-                                    request.setClient(client);
-                                    handlerChain.doFilter(request, new Response());
+                                    requests = handleRequests(client);
                                 } catch (IOException e) {
-                                    log.debug("Client request failed", e);
+                                    log.debug("Invalid request from client", e);
                                     closeClient(key, client);
-                                    break;
+                                    continue;
                                 }
+
+                                for (Request request : requests) {
+                                    try {
+                                        request.setClient(client);
+                                        handlerChain.doFilter(request, new Response());
+                                    } catch (IOException e) {
+                                        log.debug("Client request failed", e);
+                                        closeClient(key, client);
+                                        break;
+                                    }
+                                }
+                            } finally {
+                                CommandExecutor.getInstance().unlock();
                             }
-                        } finally {
-                            CommandExecutor.getInstance().unlock();
+                        } catch (Exception e) {
+                            log.debug("Unexpected error while handling client", e);
+                            closeClient(key, client);
                         }
                     }
                 }

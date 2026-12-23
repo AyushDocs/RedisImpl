@@ -209,6 +209,12 @@ class ServerIntegrationTest {
             assertEquals(4L, c.send("STRLEN", "it:k"));
             assertEquals(5L, c.send("INCRBY", "it:n", "5"));
             assertEquals(3L, c.send("DECRBY", "it:n", "2"));
+            assertEquals(new Simple("OK"), c.send("SET", "it:incr-ttl", "5", "PX", "60000"));
+            long pttlBeforeIncr = (Long) c.send("PTTL", "it:incr-ttl");
+            assertEquals(6L, c.send("INCR", "it:incr-ttl"));
+            long pttlAfterIncr = (Long) c.send("PTTL", "it:incr-ttl");
+            assertTrue(pttlAfterIncr > 0 && pttlAfterIncr <= pttlBeforeIncr,
+                    "INCR should preserve TTL, before=" + pttlBeforeIncr + " after=" + pttlAfterIncr);
             assertEquals(1L, c.send("EXISTS", "it:k", "it:missing"));
             c.send("SET", "it:other", "z");
             Object keys = c.send("KEYS", "it:*");
