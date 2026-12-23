@@ -26,4 +26,9 @@ public class RespConstants {
     public static final String NULL_BULK_STRING = "$-1\r\n";
 
     public static final String EMPTY_RESP_ARRAY = "*0\r\n";
+
+    public static final int INITIAL_FRAME_BUFFER_BYTES = 4 * 1024;
+    public static final int MAX_FRAME_BUFFER_BYTES = 64 * 1024 * 1024;
+    public static final int MAX_BULK_LENGTH_BYTES = 32 * 1024 * 1024;
+    public static final int MAX_ARRAY_ELEMENTS = 1_000_000;
 }

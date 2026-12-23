@@ -9,6 +9,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
 import repository.InMemoryStorage;
 import service.RdbPersistenceHandler;
+import util.RespConstants;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -54,15 +55,24 @@ class ServerIntegrationTest {
         }
 
         Object send(String... parts) throws IOException {
+            byte[] request = encode(parts);
+            writeRaw(request, 0, request.length);
+            return readReply();
+        }
+
+        static byte[] encode(String... parts) {
             StringBuilder sb = new StringBuilder();
             sb.append('*').append(parts.length).append("\r\n");
             for (String part : parts) {
                 byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
                 sb.append('$').append(bytes.length).append("\r\n").append(part).append("\r\n");
             }
-            out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+            return sb.toString().getBytes(StandardCharsets.UTF_8);
+        }
+
+        void writeRaw(byte[] bytes, int offset, int length) throws IOException {
+            out.write(bytes, offset, length);
             out.flush();
-            return readReply();
         }
 
         Object readReply() throws IOException {
@@ -209,6 +219,13 @@ class ServerIntegrationTest {
             assertEquals(4L, c.send("STRLEN", "it:k"));
             assertEquals(5L, c.send("INCRBY", "it:n", "5"));
             assertEquals(3L, c.send("DECRBY", "it:n", "2"));
+            assertEquals(new Simple("OK"), c.send("SET", "it:not-int", "abc"));
+            Object notIntError = c.send("INCR", "it:not-int");
+            assertInstanceOf(RespError.class, notIntError);
+            assertEquals("ERR value is not an integer or out of range",
+                    ((RespError) notIntError).value());
+            assertEquals(1L, c.send("INCR", "it:incr-missing"));
+            assertEquals(-1L, c.send("TTL", "it:incr-missing"));
             assertEquals(new Simple("OK"), c.send("SET", "it:incr-ttl", "5", "PX", "60000"));
             long pttlBeforeIncr = (Long) c.send("PTTL", "it:incr-ttl");
             assertEquals(6L, c.send("INCR", "it:incr-ttl"));
@@ -355,6 +372,58 @@ class ServerIntegrationTest {
         } finally {
             stop(replReplica);
             stop(replMaster);
+        }
+    }
+
+    @Test
+    @Order(8)
+    void fragmentedRequestIsBufferedAcrossWrites() throws Exception {
+        String value = "x".repeat(5000); // larger than the initial 4 KB buffer
+        byte[] request = RespClient.encode("SET", "it:fragmented", value);
+        int split = request.length / 2;
+        try (RespClient c = client()) {
+            c.writeRaw(request, 0, split);
+            Thread.sleep(100); // force separate reads/events
+            c.writeRaw(request, split, request.length - split);
+            assertEquals(new Simple("OK"), c.readReply());
+            assertEquals(value, c.send("GET", "it:fragmented"));
+        }
+    }
+
+    @Test
+    @Order(9)
+    void pipelinedCommandsInOneWriteAllExecute() throws Exception {
+        byte[] first = RespClient.encode("SET", "it:piped", "v");
+        byte[] second = RespClient.encode("GET", "it:piped");
+        byte[] combined = new byte[first.length + second.length];
+        System.arraycopy(first, 0, combined, 0, first.length);
+        System.arraycopy(second, 0, combined, first.length, second.length);
+        try (RespClient c = client()) {
+            c.writeRaw(combined, 0, combined.length);
+            assertEquals(new Simple("OK"), c.readReply());
+            assertEquals("v", c.readReply());
+        }
+    }
+
+    @Test
+    @Order(10)
+    void oversizedAndInvalidBulkLengthsCloseTheClient() throws Exception {
+        int tooLarge = RespConstants.MAX_BULK_LENGTH_BYTES + 1;
+        try (RespClient c = client()) {
+            byte[] header = ("*2\r\n$3\r\nSET\r\n$" + tooLarge + "\r\n")
+                    .getBytes(StandardCharsets.UTF_8);
+            c.writeRaw(header, 0, header.length);
+            assertThrows(IOException.class, c::readReply);
+        }
+
+        try (RespClient c = client()) {
+            byte[] negative = "*2\r\n$3\r\nSET\r\n$-2\r\n".getBytes(StandardCharsets.UTF_8);
+            c.writeRaw(negative, 0, negative.length);
+            assertThrows(IOException.class, c::readReply);
+        }
+
+        try (RespClient c = client()) {
+            assertEquals(new Simple("PONG"), c.send("PING"));
         }
     }
 }

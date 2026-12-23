@@ -11,15 +11,17 @@ import util.RequestParser;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.Iterator;
-import java.util.List;
 
 import lombok.extern.slf4j.Slf4j;
+
+import static util.RespConstants.MAX_FRAME_BUFFER_BYTES;
 
 @Slf4j
 public class EventLoop {
@@ -68,56 +70,75 @@ public class EventLoop {
 
                         log.info("Client connected: {}", socketChannel.getRemoteAddress());
                     } else if (key.isReadable()) {
-                        SocketChannel socketChannel = (SocketChannel) key.channel();
-                        Client client = (Client) key.attachment();
-                        try {
-                            ByteBuffer buffer = client.getBuffer();
-
-                            int read = socketChannel.read(buffer);
-                            if (read == -1) {
-                                closeClient(key, client);
-                                continue;
-                            }
-
-                            CommandExecutor.getInstance().lock();
-                            try {
-                                List<Request> requests;
-                                try {
-                                    requests = handleRequests(client);
-                                } catch (IOException e) {
-                                    log.debug("Invalid request from client", e);
-                                    closeClient(key, client);
-                                    continue;
-                                }
-
-                                for (Request request : requests) {
-                                    try {
-                                        request.setClient(client);
-                                        handlerChain.doFilter(request, new Response());
-                                    } catch (IOException e) {
-                                        log.debug("Client request failed", e);
-                                        closeClient(key, client);
-                                        break;
-                                    }
-                                }
-                            } finally {
-                                CommandExecutor.getInstance().unlock();
-                            }
-                        } catch (Exception e) {
-                            log.debug("Unexpected error while handling client", e);
-                            closeClient(key, client);
-                        }
+                        handleReadable(key);
                     }
                 }
             }
         }
     }
 
-    private List<Request> handleRequests(Client client) throws IOException {
-        if (client.inSubscribedMode()) {
-            return RequestParser.parseSubscriberRequests(client.getBuffer());
+    private void handleReadable(SelectionKey key) {
+        SocketChannel socketChannel = (SocketChannel) key.channel();
+        Client client = (Client) key.attachment();
+
+        try {
+            ByteBuffer buffer = client.getBuffer();
+            if (!client.ensureBufferCapacity()) {
+                log.warn("Closing client: request exceeds maximum frame buffer size of {} bytes",
+                        MAX_FRAME_BUFFER_BYTES);
+                closeClient(key, client);
+                return;
+            }
+
+            int read = socketChannel.read(buffer);
+            if (read == -1) {
+                closeClient(key, client);
+                return;
+            }
+            if (read == 0) {
+                return;
+            }
+
+            CommandExecutor.getInstance().lock();
+            try {
+                buffer.flip();
+                try {
+                    while (buffer.hasRemaining()) {
+                        int commandStart = buffer.position();
+                        Request request;
+                        try {
+                            request = client.inSubscribedMode()
+                                    ? RequestParser.parseSubscriberRequest(buffer)
+                                    : RequestParser.parseRequest(buffer, conf);
+                        } catch (BufferUnderflowException e) {
+                            // Incomplete frame: keep the bytes from this command onward.
+                            buffer.position(commandStart);
+                            break;
+                        } catch (IOException e) {
+                            log.debug("Invalid request from client", e);
+                            closeClient(key, client);
+                            return;
+                        }
+
+                        try {
+                            request.setClient(client);
+                            handlerChain.doFilter(request, new Response());
+                        } catch (IOException e) {
+                            log.debug("Client request failed", e);
+                            closeClient(key, client);
+                            return;
+                        }
+                    }
+                } finally {
+                    buffer.compact();
+                }
+            } finally {
+                CommandExecutor.getInstance().unlock();
+            }
+        } catch (Exception e) {
+            log.debug("Unexpected error while handling client", e);
+            closeClient(key, client);
         }
-        return RequestParser.parseRequests(client.getBuffer(), conf);
     }
 
     private void closeClient(SelectionKey key, Client client) {

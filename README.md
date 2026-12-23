@@ -198,18 +198,19 @@ See [Key expiry](#key-expiry) below for details.
 
 ### Event loop and clients
 
-- The event loop is a single-threaded Java NIO selector. Each readable event
-  performs one read into a fixed 1024-byte per-client `ByteBuffer` and parses
-  the whole buffer as complete RESP. There is no carry-over/compaction or
-  buffer growth.
-- A partial command (including a TCP-fragmented request) or a payload larger
-  than the buffer raises an unchecked `BufferUnderflowException` from
-  `RespDeserializer`. Per-client handling catches `Exception`, closes that
-  client's connection, and continues with other clients, so malformed or
-  fragmented input no longer terminates the server; it still is not buffered
-  across reads, so the client is disconnected. Bulk lengths are allocated
-  before bounds validation, so an oversized declared length can still throw
-  `OutOfMemoryError` (not caught by `Exception`) and crash the JVM.
+- The event loop is a single-threaded Java NIO selector with a per-client
+  `ByteBuffer` (initially 4 KB) attached to the `Client`/selection key. On each
+  readable event it reads more bytes, grows the buffer by doubling up to a
+  64 MiB cap when full, parses complete RESP commands in a loop, executes each
+  immediately, and compacts the buffer to retain an incomplete command.
+  Partial frames from TCP fragmentation and multiple pipelined commands in one
+  read are buffered and handled correctly.
+- A request that would exceed the 64 MiB frame-buffer cap, a declared bulk
+  length above 32 MiB, a negative length other than the `-1` null bulk string,
+  or an array longer than 1,000,000 elements is rejected by closing that
+  client's connection. Declared bulk lengths are validated and checked against
+  the currently buffered bytes before allocating the payload array. Malformed
+  input from one client is isolated and does not terminate the server.
 - Response writes call `SocketChannel.write` once and ignore the returned byte
   count. Slow clients do not block other clients, but their
   responses/messages can be silently truncated or dropped; there is no
@@ -256,18 +257,21 @@ See [Key expiry](#key-expiry) below for details.
 
 ### Tested client coverage
 
-- Covered by 7 integration tests using a custom RESP client, not the real
+- Covered by 10 integration tests using a custom RESP client, not the real
   `redis-cli`. There is no automated compatibility suite using the real
   `redis-cli`. The Docker healthcheck only runs `redis-cli ... PING` (expecting
   `PONG`). `ServerIntegrationTest` uses a small custom RESP client (one test
   sends `CLIENT SETINFO lib-name redis-cli` as a protocol stub check).
 - Socket-level integration tests exercise: `PING`, `PING hello`,
   `CLIENT SETINFO`, `HELLO`, `HELLO 3`, `SELECT 0`, rejected `SELECT 1`,
-  `SET`/`GET`, `MSET`/`MGET`, `APPEND`, `STRLEN`, `INCRBY`, `DECRBY`, `EXISTS`,
-  `KEYS`, `SET` with `PX`/`NX`/`XX`/`GET`, `PTTL`, `PEXPIRE`, `PERSIST`,
-  `LPUSH`, `LLEN`, `TYPE`, `TTL`, `MULTI`/`EXEC`, `SUBSCRIBE`/`PUBLISH`,
-  `FLUSHALL`, restart persistence, and master/replica propagation (`SET` and
-  `INCRBY` on the master, `GET` on the replica). Unit tests cover parsers and
+  `SET`/`GET`, `MSET`/`MGET`, `APPEND`, `STRLEN`, `INCR` (non-integer error,
+  missing-key creation with no TTL, and TTL preservation), `INCRBY`, `DECRBY`,
+  `EXISTS`, `KEYS`, `SET` with `PX`/`NX`/`XX`/`GET`, `PTTL`, `PEXPIRE`,
+  `PERSIST`, `LPUSH`, `LLEN`, `TYPE`, `TTL`, `MULTI`/`EXEC`,
+  `SUBSCRIBE`/`PUBLISH`, `FLUSHALL`, restart persistence, master/replica
+  propagation (`SET` and `INCRBY` on the master, `GET` on the replica), a
+  fragmented request larger than the initial buffer, pipelined commands in one
+  write, and oversized/invalid length rejection. Unit tests cover parsers and
   individual command classes. Compatibility with a real `redis-cli` beyond
   `PING` is not claimed.
 
@@ -280,8 +284,8 @@ See [Key expiry](#key-expiry) below for details.
 - No pattern pub/sub (`PSUBSCRIBE`), no stream consumer groups, no Lua, no ACL/TLS:
   `AUTH` is a single shared plaintext password for trusted networks only.
 - Single-threaded event loop: one expensive/blocking operation stalls all
-  clients; no eviction/`maxmemory` policy; fixed 1 KB request buffer, no partial
-  request buffering, and no partial-write handling (see above).
+  clients; no eviction/`maxmemory` policy; no partial-write handling or
+  `OP_WRITE` response queue (see above).
 - Replication is full-sync only, with no backlog, partial resync, reconnect
   after a failed sync/stream, or non-blocking snapshotting (see above).
 - AOF persistence uses a space-delimited line format, relative TTL replay, and

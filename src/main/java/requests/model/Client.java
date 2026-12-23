@@ -10,10 +10,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import static conf.constants.Constants.MESSAGE;
+import static util.RespConstants.INITIAL_FRAME_BUFFER_BYTES;
+import static util.RespConstants.MAX_FRAME_BUFFER_BYTES;
 
 public class Client implements Observer {
     private final SocketChannel socketChannel;
-    private final ByteBuffer buffer;
+    private ByteBuffer buffer;
 
     private ClientState state = ClientState.NORMAL;
     private boolean authenticated;
@@ -24,10 +26,32 @@ public class Client implements Observer {
 
     public Client(SocketChannel socketChannel) {
         this.socketChannel = socketChannel;
-        this.buffer = ByteBuffer.allocate(1024);
+        this.buffer = ByteBuffer.allocate(INITIAL_FRAME_BUFFER_BYTES);
 
         queuedRequests = new LinkedList<>();
         subscribedChannels = new HashSet<>();
+    }
+
+    /**
+     * Ensures there is room for at least one more byte in the frame buffer,
+     * doubling its capacity up to the hard cap. Returns false if the buffer is
+     * full and cannot grow further.
+     *
+     * The buffer stays in write mode: unread bytes are in [0, position).
+     */
+    public boolean ensureBufferCapacity() {
+        if (buffer.hasRemaining()) {
+            return true;
+        }
+        if (buffer.capacity() >= MAX_FRAME_BUFFER_BYTES) {
+            return false;
+        }
+        int newCapacity = (int) Math.min((long) buffer.capacity() * 2, MAX_FRAME_BUFFER_BYTES);
+        ByteBuffer grown = ByteBuffer.allocate(newCapacity);
+        buffer.flip();
+        grown.put(buffer);
+        buffer = grown;
+        return true;
     }
 
     public void write(byte[] bytes) throws IOException {

@@ -1,6 +1,7 @@
 package util;
 
 import java.io.IOException;
+import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -10,6 +11,8 @@ import lombok.NoArgsConstructor;
 
 import static util.RespConstants.CR;
 import static util.RespConstants.LF;
+import static util.RespConstants.MAX_ARRAY_ELEMENTS;
+import static util.RespConstants.MAX_BULK_LENGTH_BYTES;
 
 @NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class RespDeserializer {
@@ -32,6 +35,15 @@ public class RespDeserializer {
         List<Object> items = new ArrayList<>();
 
         int len = readLength(buffer);
+        if (len == -1) {
+            return null;
+        }
+        if (len < 0) {
+            throw new IOException("Invalid negative array length " + len);
+        }
+        if (len > MAX_ARRAY_ELEMENTS) {
+            throw new IOException("Array length " + len + " exceeds maximum " + MAX_ARRAY_ELEMENTS);
+        }
         for (int i = 0; i < len; i++) {
             items.add(parse(buffer));
         }
@@ -41,6 +53,19 @@ public class RespDeserializer {
 
     public static String parseBulkString(ByteBuffer buffer) throws IOException {
         int len = readLength(buffer);
+        if (len == -1) {
+            return null;
+        }
+        if (len < 0) {
+            throw new IOException("Invalid negative bulk length " + len);
+        }
+        if (len > MAX_BULK_LENGTH_BYTES) {
+            throw new IOException("Bulk length " + len + " exceeds maximum " + MAX_BULK_LENGTH_BYTES);
+        }
+        // Wait until the whole payload and its CRLF are buffered before allocating.
+        if (buffer.remaining() < len + 2) {
+            throw new BufferUnderflowException();
+        }
         byte[] data = new byte[len];
         buffer.get(data);
 
@@ -50,7 +75,12 @@ public class RespDeserializer {
     }
 
     private static int readLength(ByteBuffer buffer) throws IOException {
-        return Integer.parseInt(readLine(buffer));
+        String line = readLine(buffer);
+        try {
+            return Integer.parseInt(line);
+        } catch (NumberFormatException e) {
+            throw new IOException("Invalid length: " + line, e);
+        }
     }
 
     private static String readLine(ByteBuffer buffer) throws IOException {

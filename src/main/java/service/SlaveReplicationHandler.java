@@ -68,10 +68,16 @@ public class SlaveReplicationHandler extends Thread {
             log.info("Waiting for requests from master...");
             while (true) {
                 ByteBuffer buffer = client.getBuffer();
+                if (!client.ensureBufferCapacity()) {
+                    throw new IOException("Replication request exceeds maximum frame buffer size");
+                }
 
                 int read = client.read(buffer);
                 if (read == -1) {
                     break;
+                }
+                if (read == 0) {
+                    continue;
                 }
 
                 List<Request> requests = RequestParser.parseReplicationRequests(buffer);
