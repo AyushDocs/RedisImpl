@@ -20,14 +20,16 @@ This project implements core Redis functionality from scratch, focusing on perfo
 - **Transactions**
 - **Asynchronous Master–Slave Replication**
 - **Append-Only File (AOF) Persistence**
-- **Redis-compatible RDB snapshots** for strings, lists, hashes, and sorted sets
+- **Redis-compatible RDB snapshots** for strings, lists, hashes, sorted sets, and streams
 
-RDB save/load supports Redis RDB versions 5–11 for strings, lists, hashes, and
-sorted sets. Unsupported object encodings, databases other than DB 0, and
-stream data are rejected rather than silently discarded. On startup, the newer
-of a non-empty AOF and `dump.rdb` is used; `DATA_DIR` defaults to `./data`. The
-master also sends its current supported RDB snapshot during full replication
-sync.
+RDB save/load supports Redis RDB versions 5–11 for strings, lists, hashes,
+sorted sets, and streams, including expiries on all supported types.
+Unsupported object encodings and databases other than DB 0 are rejected rather
+than silently discarded. On startup, the master prefers a non-empty `aof.txt`
+and falls back to `dump.rdb` only when the AOF is missing or empty; `DATA_DIR`
+defaults to `./data`. The master also sends its current supported RDB snapshot
+during full replication sync. See [Runtime behavior and
+limitations](#runtime-behavior-and-limitations) for the exact guarantees.
 
 When `REDIS_PASSWORD` is set, clients must authenticate with `AUTH <password>`
 before issuing other commands. The password is shared by master and replica
@@ -52,18 +54,18 @@ all channels.
 ```mermaid
 flowchart LR
     C[redis-cli / any RESP client] --> EL[EventLoop<br/>Java NIO selector, single-threaded]
-    EL --> CH[RequestHandlerChain<br/>Auth → RateLimit → Logging → Validation → Execution]
+    EL --> CH[RequestHandlerChain<br/>Logging → RateLimit → Auth → Validation → Execution]
     CH --> R[CommandRegistry<br/>discovers @Command handlers]
     R --> F[Master / Slave / Subscriber / Replication / AOF<br/>request factories]
     F --> CMD[Command request objects]
     CMD --> ST[InMemoryStorage<br/>strings · lists · hashes · zsets · streams + expiry]
     CMD -->|writes| AOF[AOF append]
     CMD -->|writes| HA[MasterReplicationHandler]
-    HA -->|PSYNC + RDB snapshot, then stream| REPL[Replica]
+    HA -->|PSYNC full RDB snapshot, then stream| REPL[Replica]
     REPL -->|replicated apply| ST2[Replica storage]
-    SV[Periodic sweep in EventLoop] --> ST
+    SV[Expiry sweep in EventLoop] --> ST
     SD[Shutdown hook] --> RDB[RDB save on SIGTERM]
-    ST -.->|startup: newer of AOF / dump.rdb| MASTER
+    ST -.->|startup: non-empty AOF, else dump.rdb| MASTER
 ```
 
 ### Adding a command
@@ -160,19 +162,128 @@ Small design improvements and correctness fixes made while building the server:
 | Replication | `REPLCONF` `PSYNC` |
 
 Expiry (`EXPIRE`/`PEXPIRE`/`TTL`/`PTTL`/`PERSIST`, plus `SET` PX/EX) works for
-every data type, enforced lazily on access and by a periodic sweep in the
-event loop.
+every data type, enforced lazily on access and by a sweep in the event loop.
+See [Key expiry](#key-expiry) below for details.
+
+## Runtime behavior and limitations
+
+### Replication sync
+
+- **Full sync only.** `PSYNC` always answers `+FULLRESYNC <replid> 0` and sends
+  an RDB snapshot; the replica always requests `PSYNC ? -1`. There is no
+  replication backlog, usable offset tracking (the reported
+  `master_repl_offset` is never advanced and replication ACKs send `0`), or
+  partial resync. After the initial
+  TCP retry loop, a disconnect during the handshake, snapshot transfer, or
+  command stream terminates `SlaveReplicationHandler`; the replica does not
+  reconnect or resume. Restarting the replica starts a new full sync. On the
+  master, a replica whose socket errors is logged but not removed.
+- **No snapshot write buffer.** The snapshot is taken and RDB-encoded
+  synchronously on the single event-loop thread while the command-execution
+  lock is held. There is no fork, copy-on-write, or background snapshot.
+  Writes cannot execute while the snapshot is being encoded, so none are
+  committed concurrently, and writes committed afterwards are propagated
+  through `MasterReplicationHandler`'s shared single-thread executor. There is
+  no per-replica or shared replication buffer/backlog.
+- **Handover caveat.** The replica is added to the master's replica set in
+  `PSYNC` post-processing, after the snapshot write is attempted. Because
+  earlier write-propagation tasks are queued asynchronously, a task submitted
+  before `PSYNC` can observe the newly added replica and send a pre-snapshot
+  write after the RDB, potentially double-applying non-idempotent commands
+  (for example `INCR`). Snapshot/stream ordering is therefore not atomic.
+- **Partial socket writes are not handled.** RDB snapshots and propagated
+  commands are written once to a non-blocking channel without an output queue.
+  A large snapshot/command or slow replica can be partially written (or written
+  0 bytes), with the remainder silently lost.
+
+### Event loop and clients
+
+- The event loop is a single-threaded Java NIO selector. Each readable event
+  performs one read into a fixed 1024-byte per-client `ByteBuffer` and parses
+  the whole buffer as complete RESP. There is no carry-over/compaction or
+  buffer growth.
+- A partial command (including a TCP-fragmented request) or a payload larger
+  than the buffer raises an unchecked `BufferUnderflowException` from
+  `RespDeserializer`; the loop only catches `IOException`, so this escapes and
+  terminates the event-loop thread. Bulk lengths are allocated before bounds
+  validation, so an oversized declared length can also exhaust memory.
+- Response writes call `SocketChannel.write` once and ignore the returned byte
+  count. Slow clients do not block other clients, but their
+  responses/messages can be silently truncated or dropped; there is no
+  `OP_WRITE` queue or backpressure. Expensive commands and synchronous
+  operations (such as `KEYS`, large range replies, and `PSYNC`
+  snapshotting/encoding) do stall every client because the loop is
+  single-threaded.
+
+### Startup persistence
+
+- **AOF-first:** a non-empty `aof.txt` is replayed; `dump.rdb` is used only if
+  the AOF is absent or empty. File modification times are not consulted, so
+  writes that exist only in the AOF win even when `dump.rdb` has a newer
+  timestamp.
+- On graceful shutdown the AOF is flushed before the RDB snapshot is saved.
+  With the default `EVERY_SEC` policy, writes are buffered for up to one second;
+  a hard crash can lose unflushed writes.
+- If an AOF line is malformed or cannot be applied, loading throws
+  `IOException` with the line number and startup fails instead of silently
+  falling back to `dump.rdb`. A corrupt RDB also fails startup. There is no
+  truncated-AOF recovery: AOF lines have no framing/checksum, so a truncation
+  that still parses as a valid command (for example cutting a value token
+  short) cannot be detected.
+- AOF lines are space-delimited (`SET key value ...`), so values containing
+  spaces are not round-tripped, and TTL-bearing commands are replayed as
+  relative delays rather than absolute deadlines.
+
+### Key expiry
+
+- `EXPIRE`/`PEXPIRE`/`SET` PX/EX store absolute deadlines in milliseconds for
+  every data type; `PERSIST` removes them. Key accesses purge expired keys
+  lazily before operating, and the event loop calls `purgeExpiredKeys()` on
+  each iteration (with a 100 ms selector timeout when idle) while holding the
+  command-execution lock.
+- `TTL` rounds remaining time to nearest seconds with `(remaining + 500) /
+  1000`; `PTTL` returns exact milliseconds. Missing keys return `-2`, keys with
+  no expiry return `-1`; expired keys are removed before `TYPE`, `EXISTS`,
+  `KEYS`, and data commands observe them.
+- Expiry is propagated and AOF-logged as a relative delay (the original
+  `EXPIRE`/`PEXPIRE` argument), so replay/replication timing can drift from the
+  original wall-clock deadline. RDB stores absolute expiry timestamps and drops
+  already-expired keys on save/load. `INCR` currently replaces the string with a
+  no-expiry value (clearing an existing TTL), whereas `INCRBY` preserves the
+  remaining TTL.
+
+### Tested client coverage
+
+- There is no automated compatibility suite using the real `redis-cli`. The
+  Docker healthcheck only runs `redis-cli ... PING` (expecting `PONG`).
+  `ServerIntegrationTest` uses a small custom RESP client, not `redis-cli`
+  (one test sends `CLIENT SETINFO lib-name redis-cli` as a protocol stub check).
+- Socket-level integration tests exercise: `PING`, `PING hello`,
+  `CLIENT SETINFO`, `HELLO`, `HELLO 3`, `SELECT 0`, rejected `SELECT 1`,
+  `SET`/`GET`, `MSET`/`MGET`, `APPEND`, `STRLEN`, `INCRBY`, `DECRBY`, `EXISTS`,
+  `KEYS`, `SET` with `PX`/`NX`/`XX`/`GET`, `PTTL`, `PEXPIRE`, `PERSIST`,
+  `LPUSH`, `LLEN`, `TYPE`, `TTL`, `MULTI`/`EXEC`, `SUBSCRIBE`/`PUBLISH`,
+  `FLUSHALL`, restart persistence, and master/replica propagation (`SET` and
+  `INCRBY` on the master, `GET` on the replica). Unit tests cover parsers and
+  individual command classes. Compatibility with a real `redis-cli` beyond
+  `PING` is not claimed.
 
 ## Limitations
 
 - DB 0 only (`SELECT` rejects other indexes); `KEYS` is an O(n) scan (no `SCAN`).
-- RDB: versions 5–11, strings/lists/hashes/sorted sets only — stream data and
-  non-string-type expiries are not preserved in snapshots; other encodings are
-  rejected loudly instead of being silently dropped.
+- RDB: versions 5–11, strings/lists/hashes/sorted sets/streams and expiries are
+  supported; unsupported encodings and databases other than DB 0 are rejected
+  loudly instead of being silently dropped.
 - No pattern pub/sub (`PSUBSCRIBE`), no stream consumer groups, no Lua, no ACL/TLS:
   `AUTH` is a single shared plaintext password for trusted networks only.
-- Single-threaded event loop: one slow/blocking operation stalls all clients,
-  and there is no eviction/`maxmemory` policy.
+- Single-threaded event loop: one expensive/blocking operation stalls all
+  clients; no eviction/`maxmemory` policy; fixed 1 KB request buffer, no partial
+  request buffering, and no partial-write handling (see above).
+- Replication is full-sync only, with no backlog, partial resync, reconnect
+  after a failed sync/stream, or non-blocking snapshotting (see above).
+- AOF persistence uses a space-delimited line format, relative TTL replay, and
+  every-second flushing by default; corrupt/truncated selected persistence
+  files fail startup (see above).
 
 ## Benchmark
 
