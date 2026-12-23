@@ -5,6 +5,7 @@ import conf.ConfigurationManager;
 import conf.fsync.FsyncStrategy;
 import requests.Request;
 import requests.model.Client;
+import requests.model.Command;
 import util.RequestParser;
 
 import java.io.*;
@@ -29,6 +30,7 @@ public class AOFPersistenceHandler {
 
     private BufferedWriter writer;
     private List<String> buffer;
+    private boolean closed;
 
     public static AOFPersistenceHandler getInstance() {
         if (instance == null) {
@@ -56,6 +58,9 @@ public class AOFPersistenceHandler {
     }
 
     public synchronized void appendRequest(String request) {
+        if (closed) {
+            return;
+        }
         try {
             fsyncStrategy.onRequest(request, writer, buffer);
         } catch (IOException e) {
@@ -63,8 +68,20 @@ public class AOFPersistenceHandler {
         }
     }
 
+    public synchronized void flush() {
+        if (closed) {
+            return;
+        }
+        flushToDisk();
+        try {
+            writer.flush();
+        } catch (IOException e) {
+            log.error("AOF flush failed", e);
+        }
+    }
+
     private synchronized void flushToDisk() {
-        if (buffer.isEmpty()) return;
+        if (closed || buffer.isEmpty()) return;
 
         try {
             for (String request : buffer) {
@@ -88,12 +105,26 @@ public class AOFPersistenceHandler {
 
         try (BufferedReader br = new BufferedReader(new FileReader(file))) {
             String line;
+            int lineNumber = 0;
             while ((line = br.readLine()) != null) {
+                lineNumber++;
                 if (line.isBlank()) {
                     continue;
                 }
-                Request request = RequestParser.parseAOFRequests(line);
-                request.execute(dummy);
+                Request request;
+                try {
+                    request = RequestParser.parseAOFRequests(line);
+                } catch (RuntimeException e) {
+                    throw new IOException("Invalid AOF line " + lineNumber, e);
+                }
+                if (Command.INVALID.equals(request.getCommand())) {
+                    throw new IOException("Invalid AOF line " + lineNumber);
+                }
+                try {
+                    request.execute(dummy);
+                } catch (RuntimeException e) {
+                    throw new IOException("Failed to apply AOF line " + lineNumber, e);
+                }
                 loaded = true;
             }
         }
@@ -101,8 +132,20 @@ public class AOFPersistenceHandler {
     }
 
     public void shutdown() {
+        flush();
         if (executorService != null) {
             executorService.shutdown();
+        }
+        synchronized (this) {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            try {
+                writer.close();
+            } catch (IOException e) {
+                log.error("AOF close failed", e);
+            }
         }
     }
 }

@@ -1,7 +1,6 @@
 package core;
 
 import conf.Configuration;
-import conf.ConfigurationConstants;
 import repository.RepositoryManager;
 import service.AOFPersistenceHandler;
 import service.BlockingOpsManager;
@@ -10,7 +9,6 @@ import service.MasterReplicationHandler;
 import service.RdbPersistenceHandler;
 
 import java.io.IOException;
-import java.nio.file.Path;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -25,14 +23,13 @@ public class MasterServer extends Server {
         boolean persistenceReady = false;
         try {
             AOFPersistenceHandler aof = AOFPersistenceHandler.getInstance();
-            if (RdbPersistenceHandler.isNewerThan(Path.of(ConfigurationConstants.AOF_FILE_PATH))) {
-                RdbPersistenceHandler.loadIfPresent(RepositoryManager.getInstance());
-            } else if (!aof.loadFromAof()) {
+            if (!aof.loadFromAof()) {
                 RdbPersistenceHandler.loadIfPresent(RepositoryManager.getInstance());
             }
             persistenceReady = true;
             // SIGTERM (docker stop) never unwinds run(), so save RDB from a shutdown hook.
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                AOFPersistenceHandler.getInstance().flush();
                 try {
                     RdbPersistenceHandler.save(RepositoryManager.getInstance());
                 } catch (IOException e) {
@@ -44,6 +41,7 @@ public class MasterServer extends Server {
             log.error("Exception while running redis master server.", e);
         } finally {
             if (persistenceReady) {
+                AOFPersistenceHandler.getInstance().flush();
                 try {
                     RdbPersistenceHandler.save(RepositoryManager.getInstance());
                 } catch (IOException e) {

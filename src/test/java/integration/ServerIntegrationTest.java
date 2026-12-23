@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
+import repository.InMemoryStorage;
+import service.RdbPersistenceHandler;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -18,6 +20,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -285,6 +288,39 @@ class ServerIntegrationTest {
 
     @Test
     @Order(6)
+    void aofIsPreferredOverNewerRdbAndFlushesOnShutdown() throws Exception {
+        Path dir = Files.createTempDirectory("redis-it-aof-precedence");
+        int testPort = freePort();
+        Process process = startServer(testPort, dir, null);
+        try (RespClient c = new RespClient(testPort)) {
+            assertEquals(new Simple("OK"), c.send("SET", "it:aof", "flushed"));
+            // Round-trip PING so SET's postExecute has completed before SIGTERM.
+            assertEquals(new Simple("PONG"), c.send("PING"));
+        } finally {
+            stop(process);
+        }
+
+        Path aofPath = dir.resolve("aof.txt");
+        assertTrue(Files.readString(aofPath).contains("SET it:aof flushed"),
+                "AOF should be flushed during graceful shutdown");
+
+        InMemoryStorage<String, String> snapshot = new InMemoryStorage<>();
+        snapshot.set("it:aof", "from-rdb", null);
+        Path rdbPath = dir.resolve("dump.rdb");
+        RdbPersistenceHandler.save(snapshot, rdbPath);
+        Files.writeString(aofPath, "SET it:aof from-aof\n");
+        Files.setLastModifiedTime(rdbPath, FileTime.fromMillis(System.currentTimeMillis() + 5000));
+
+        Process restarted = startServer(testPort, dir, null);
+        try (RespClient c = new RespClient(testPort)) {
+            assertEquals("from-aof", c.send("GET", "it:aof"));
+        } finally {
+            stop(restarted);
+        }
+    }
+
+    @Test
+    @Order(7)
     void replicationPropagatesWrites() throws Exception {
         Path masterDir = Files.createTempDirectory("redis-it-repl-master");
         Path replicaDir = Files.createTempDirectory("redis-it-repl-replica");

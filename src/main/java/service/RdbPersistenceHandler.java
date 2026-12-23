@@ -19,13 +19,6 @@ public final class RdbPersistenceHandler {
         return loadIfPresent(storage, Path.of(ConfigurationConstants.RDB_FILE_PATH));
     }
 
-    public static boolean isNewerThan(Path otherPath) throws IOException {
-        Path rdbPath = Path.of(ConfigurationConstants.RDB_FILE_PATH);
-        return Files.exists(rdbPath)
-                && (!Files.exists(otherPath)
-                || Files.getLastModifiedTime(rdbPath).compareTo(Files.getLastModifiedTime(otherPath)) > 0);
-    }
-
     public static boolean loadIfPresent(Storage<String, String> storage, Path path) throws IOException {
         Objects.requireNonNull(storage, "storage");
         Objects.requireNonNull(path, "path");
