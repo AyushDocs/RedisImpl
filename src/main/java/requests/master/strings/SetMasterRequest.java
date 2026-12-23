@@ -1,6 +1,8 @@
 package requests.master.strings;
 
 import javax.validation.constraints.NotNull;
+
+import lombok.Builder;
 import repository.RepositoryManager;
 import repository.Storage;
 import repository.ValueType;
@@ -36,6 +38,7 @@ public class SetMasterRequest extends AbstractRequest {
         this(key, value, timeToExpireInMillis, false, false, false, false);
     }
 
+    @Builder
     public SetMasterRequest(String key, String value, Long timeToExpireInMillis,
                             boolean nx, boolean xx, boolean getOld, boolean keepTtl) {
         super(Command.of("SET"));

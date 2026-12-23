@@ -24,21 +24,22 @@ public final class MasterStringCommandServices {
     static final class SetService implements RequestCreator {
         @Override
         public Request create(List<String> items) {
-            Long ttl = null;
-            boolean nx = false, xx = false, getOld = false, keepTtl = false;
+            SetMasterRequest.SetMasterRequestBuilder builder = SetMasterRequest.builder()
+                    .key(items.get(1))
+                    .value(items.get(2));
             for (int i = 3; i < items.size(); i++) {
                 switch (items.get(i).toUpperCase(Locale.ROOT)) {
-                    case "PX" -> ttl = Long.parseLong(items.get(++i));
-                    case "EX" -> ttl = Math.multiplyExact(Long.parseLong(items.get(++i)), 1000L);
-                    case "NX" -> nx = true;
-                    case "XX" -> xx = true;
-                    case "GET" -> getOld = true;
-                    case "KEEPTTL" -> keepTtl = true;
-                    default -> ttl = Long.parseLong(items.get(i));
+                    case "PX" -> builder.timeToExpireInMillis(Long.parseLong(items.get(++i)));
+                    case "EX" -> builder.timeToExpireInMillis(
+                            Math.multiplyExact(Long.parseLong(items.get(++i)), 1000L));
+                    case "NX" -> builder.nx(true);
+                    case "XX" -> builder.xx(true);
+                    case "GET" -> builder.getOld(true);
+                    case "KEEPTTL" -> builder.keepTtl(true);
+                    default -> builder.timeToExpireInMillis(Long.parseLong(items.get(i)));
                 }
             }
-            return new SetMasterRequest(
-                    items.get(1), items.get(2), ttl, nx, xx, getOld, keepTtl);
+            return builder.build();
         }
     }
 
