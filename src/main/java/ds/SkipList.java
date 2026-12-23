@@ -24,7 +24,7 @@ public class SkipList<T extends Comparable<? super T>> {
     public Node<T> insert(T value, double score) {
         Objects.requireNonNull(value);
 
-        Node<T>[] prev = new Node[MAX_LEVEL]; // Node previous to the position we insert
+        ArrayList<Node<T>> prev = new ArrayList<>(MAX_LEVEL);
         int[] rank = new int[MAX_LEVEL]; // Rank of the node at all level
 
         Node<T> curr = head;
@@ -38,14 +38,14 @@ public class SkipList<T extends Comparable<? super T>> {
                 curr = curr.forward[i];
             }
 
-            prev[i] = curr;
+            prev.set(i, curr);
         }
 
         int level = getRandomLevel();
         if (level > nLevels) {
             for (int i = nLevels; i < level; i++) {
                 rank[i] = 0;
-                prev[i] = head;
+                prev.set(i, head);
             }
 
             nLevels = level;
@@ -54,16 +54,16 @@ public class SkipList<T extends Comparable<? super T>> {
         Node<T> newNode = new Node<>(value, score, level);
         for (int i = 0; i < level; i++) {
             // Update pointers
-            newNode.forward[i] = prev[i].forward[i];
-            prev[i].forward[i] = newNode;
+            newNode.forward[i] = prev.get(i).forward[i];
+            prev.get(i).forward[i] = newNode;
 
             // Update spans
-            newNode.span[i] = prev[i].span[i] - (rank[0] - rank[i]);
-            prev[i].span[i] = rank[0] - rank[i] + 1;
+            newNode.span[i] = prev.get(i).span[i] - (rank[0] - rank[i]);
+            prev.get(i).span[i] = rank[0] - rank[i] + 1;
         }
 
         for (int i = level; i < nLevels; i++) {
-            prev[i].span[i]++; // Increment span for new levels
+            prev.get(i).span[i]++; // Increment span for new levels
         }
 
         size++;
@@ -99,7 +99,7 @@ public class SkipList<T extends Comparable<? super T>> {
     public Node<T> delete(T value, double score) {
         Objects.requireNonNull(value);
 
-        Node<T>[] prev = new Node[MAX_LEVEL];
+        ArrayList<Node<T>> prev = new ArrayList<>();
         Node<T> curr = head;
 
         for (int i = nLevels-1; i >= 0; i--) {
@@ -109,7 +109,7 @@ public class SkipList<T extends Comparable<? super T>> {
                 curr = curr.forward[i];
             }
 
-            prev[i] = curr;
+            prev.set(i, curr);
         }
 
         curr = curr.forward[0];
@@ -121,11 +121,11 @@ public class SkipList<T extends Comparable<? super T>> {
             // Exit early if node is not present at that level. Can be done, if span calculation isn't supported
             // if (prev[i].forward[i] != curr) break;
 
-            if (prev[i].forward[i] != curr) {
-                prev[i].span[i]--;
+            if (prev.get(i).forward[i] != curr) {
+                prev.get(i).span[i]--;
             } else {
-                prev[i].span[i] += curr.span[i] - 1;
-                prev[i].forward[i] = curr.forward[i];
+                prev.get(i).span[i] += curr.span[i] - 1;
+                prev.get(i).forward[i] = curr.forward[i];
             }
         }
 

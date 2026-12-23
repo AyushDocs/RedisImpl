@@ -2,7 +2,6 @@ package service;
 
 import org.junit.jupiter.api.Test;
 import requests.model.Client;
-import requests.model.PubSubMessage;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

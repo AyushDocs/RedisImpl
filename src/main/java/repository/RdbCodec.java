@@ -281,7 +281,6 @@ public final class RdbCodec {
                 }
             }
             case RDB_TYPE_STREAM -> {
-                @SuppressWarnings("unchecked")
                 List<StorageSnapshot.StreamEntry<String, String>> values =
                         (List<StorageSnapshot.StreamEntry<String, String>>) entry.value;
                 writeLength(output, values.size());

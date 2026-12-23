@@ -11,7 +11,6 @@ import requests.model.Command;
 import requests.model.Response;
 import util.Coordinate;
 import util.GeoHashScore;
-import util.GeoHashUtil;
 import util.RespSerializer;
 
 import java.util.ArrayList;

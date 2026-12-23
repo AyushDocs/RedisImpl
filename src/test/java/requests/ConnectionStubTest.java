@@ -3,7 +3,6 @@ package requests;
 import org.junit.jupiter.api.Test;
 import requests.model.Client;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;

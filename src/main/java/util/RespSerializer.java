@@ -2,6 +2,7 @@ package util;
 
 import ds.Entry;
 import ds.Pair;
+import lombok.NoArgsConstructor;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -10,9 +11,8 @@ import java.util.Map;
 
 import static util.RespConstants.*;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class RespSerializer {
-    // Private constructor to prevent instantiations
-    private RespSerializer() {}
 
     public static String asBulkString(String data) {
         if (data == null) {
@@ -25,7 +25,7 @@ public class RespSerializer {
         byte[] dataBytes = data.getBytes(StandardCharsets.UTF_8);
         int length = dataBytes.length; // Get bytes length in UTF-8
 
-        return String.valueOf(DOLLAR) + length + CRLF + data + CRLF;
+        return DOLLAR.toString() + length + CRLF + data + CRLF;
     }
 
     public static String asInteger(Integer value) {

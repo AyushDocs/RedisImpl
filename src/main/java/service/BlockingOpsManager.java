@@ -29,7 +29,6 @@ public class BlockingOpsManager {
     private final ScheduledExecutorService scheduler;
     private final BlockingInfo info;
 
-    // Private constructor to enforce singleton pattern
     private BlockingOpsManager() {
         this.info = new BlockingInfo();
         this.executorService = Executors.newSingleThreadExecutor(new RedisThreadFactory("redis-blocking-ops"));

@@ -93,7 +93,7 @@ public class MasterReplicationHandler extends Thread {
                 int bytesProcessed = Integer.parseInt(items.get(2));
                 replica.setBytesProcessed(bytesProcessed);
 
-                log.info("Bytes processed {}", bytesProcessed);
+                log.info("Replica {} bytes processed: {}", client, replica.getBytesProcessed());
 
             } catch (IOException e) {
                 log.error("Exception propagating request to replica.", e);

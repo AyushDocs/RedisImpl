@@ -1,5 +1,8 @@
 package util;
 
+import lombok.NoArgsConstructor;
+
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class RespConstants {
     public static final Character APOSTROPHE = '\'';
     public static final Character ASTERISK = '*';
@@ -23,7 +26,4 @@ public class RespConstants {
     public static final String NULL_BULK_STRING = "$-1\r\n";
 
     public static final String EMPTY_RESP_ARRAY = "*0\r\n";
-
-    // Private constructor to prevent instantiations
-    private RespConstants() {}
 }

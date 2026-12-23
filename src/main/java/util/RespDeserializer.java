@@ -6,12 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+import lombok.NoArgsConstructor;
+
 import static util.RespConstants.CR;
 import static util.RespConstants.LF;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class RespDeserializer {
-    // Private constructor to prevent instantiations
-    private RespDeserializer() {}
 
     public static Object parse(ByteBuffer buffer) throws IOException {
        char c = (char) buffer.get();
@@ -43,7 +44,7 @@ public class RespDeserializer {
         byte[] data = new byte[len];
         buffer.get(data);
 
-        validateCRLF(buffer);
+        requireCRLF(buffer);
 
         return new String(data, StandardCharsets.UTF_8);
     }
@@ -59,24 +60,24 @@ public class RespDeserializer {
         while ((data = buffer.get()) != CR) {
             sb.append((char) data);
         }
-        validateLF(buffer);
+        requireLF(buffer);
 
         return sb.toString();
     }
 
-    private static void validateCRLF(ByteBuffer buffer) throws IOException {
-        validateCR(buffer);
-        validateLF(buffer);
+    private static void requireCRLF(ByteBuffer buffer) throws IOException {
+        requireCR(buffer);
+        requireLF(buffer);
     }
 
-    private static void validateCR(ByteBuffer buffer) throws IOException {
+    private static void requireCR(ByteBuffer buffer) throws IOException {
         char c = (char) buffer.get();
         if (c != CR) {
             throw new IOException("Expected Carriage return missing");
         }
     }
 
-    private static void validateLF(ByteBuffer buffer) throws IOException {
+    private static void requireLF(ByteBuffer buffer) throws IOException {
         char c = (char) buffer.get();
         if (c != LF) {
             throw new IOException("Expected Line feed missing");

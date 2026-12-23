@@ -6,11 +6,12 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.List;
 
+import lombok.NoArgsConstructor;
+
 import static util.RespConstants.ASTERISK;
 
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class ResponseParser {
-    // Private constructor to prevent instantiations
-    private ResponseParser() {}
 
     public static List<String> parseResponse(Client client) throws IOException {
         List<String> response;

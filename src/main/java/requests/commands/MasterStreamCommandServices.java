@@ -1,6 +1,5 @@
 package requests.commands;
 
-import requests.CommandContext;
 import requests.MasterCommandComponent;
 import requests.Command;
 import requests.Request;

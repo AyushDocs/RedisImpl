@@ -2,22 +2,22 @@ package conf;
 
 import conf.fsync.FsyncStrategy;
 import conf.fsync.FsyncStrategyFactory;
-import conf.ConfigurationConstants.ROLE;
+import core.Role;
 
 public class ConfigurationBuilder {
 
-    private ROLE role = ConfigurationConstants.DEFAULT_ROLE;
+    private Role role = ConfigurationConstants.DEFAULT_ROLE;
     private Integer port = ConfigurationConstants.DEFAULT_PORT;
     private FsyncStrategy fsyncStrategy = FsyncStrategyFactory.everySec();
     private String masterHost;
     private Integer masterPort;
 
-    public ConfigurationBuilder role(ROLE role) {
+    public ConfigurationBuilder role(Role role) {
         this.role = role;
         return this;
     }
 
-    public ROLE role() {
+    public Role role() {
         return role;
     }
 
@@ -42,7 +42,7 @@ public class ConfigurationBuilder {
     }
 
     public Configuration build() {
-        if (ROLE.SLAVE.equals(role)) {
+        if (Role.SLAVE.equals(role)) {
             SlaveConfiguration conf = new SlaveConfiguration();
             conf.setRole(role);
             conf.setPort(port);

@@ -1,14 +1,25 @@
 package ds;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Stack;
 
-public class Trie {
-    private final TrieNode root;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
 
-    public Trie() {
-        this.root = new TrieNode();
+@AllArgsConstructor
+@NoArgsConstructor
+public class Trie {
+    private static class TrieNode {
+        TrieNode[] children;
+        Integer value;
+
+        TrieNode() {
+            this.children = new TrieNode[10];
+        }
     }
+    
+    private TrieNode root;
 
     public void insert(String entryId, Integer value) {
         Objects.requireNonNull(value);
@@ -27,22 +38,22 @@ public class Trie {
         curr.value = value;
     }
 
-    public Integer search(String entryId) {
+    public Optional<Integer> search(String entryId) {
         TrieNode curr = root;
 
         for (char c : entryId.toCharArray()) {
             int idx = c -'0';
 
             if (curr.children[idx] == null) {
-                return null;
+                return Optional.empty();
             }
             curr = curr.children[idx];
         }
 
-        return curr.value;
+        return Optional.ofNullable(curr.value);
     }
 
-    public Integer searchCeil(String entryId) {
+    public Optional<Integer> searchCeil(String entryId) {
         TrieNode curr = root;
         Stack<Pair<TrieNode, Integer>> stack = new Stack<>(); // Pair of TrieNode and visited index
 
@@ -53,19 +64,18 @@ public class Trie {
             if (curr.children[idx] != null) {
                 curr = curr.children[idx];
             } else {
-                TrieNode nextEntry = findNextEntry(stack);
-                return nextEntry == null ? null : nextEntry.value;
+                return findNextEntry(stack).map(node -> node.value);
             }
         }
 
-        return curr.value;
+        return Optional.ofNullable(curr.value);
     }
 
-    private TrieNode findNextEntry(Stack<Pair<TrieNode, Integer>> stack) {
+    private Optional<TrieNode> findNextEntry(Stack<Pair<TrieNode, Integer>> stack) {
         TrieNode curr = null;
 
         while (!stack.isEmpty() || curr != null) {
-            if (curr != null && curr.value != null) return curr;
+            if (curr != null && curr.value != null) return Optional.of(curr);
 
             int nextIdx = 0;
             if (curr == null) {
@@ -86,15 +96,8 @@ public class Trie {
             curr = child;
         }
 
-        return null;
+        return Optional.empty();
     }
 
-    private static class TrieNode {
-        TrieNode[] children;
-        Integer value;
 
-        TrieNode() {
-            this.children = new TrieNode[10];
-        }
-    }
 }

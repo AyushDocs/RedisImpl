@@ -35,13 +35,11 @@ public class Stream<K, V> {
     }
 
     public int findIndex(String entryId) {
-        Integer value = trie.search(entryId);
-        return value == null ? -1 : value;
+        return trie.search(entryId).orElse(-1);
     }
 
     public int findCeil(String entryId) {
-        Integer value = trie.searchCeil(entryId);
-        return value == null ? entries.size() : value;
+        return trie.searchCeil(entryId).orElseGet(entries::size);
     }
 
     public int size() {

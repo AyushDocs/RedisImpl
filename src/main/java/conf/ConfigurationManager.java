@@ -1,17 +1,15 @@
 package conf;
 
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class ConfigurationManager {
-    private static ConfigurationManager configurationManager;
+    private static ConfigurationManager configurationManager= new ConfigurationManager();
     private static Configuration conf;
 
-    // Private constructor to enforce singleton
-    private ConfigurationManager() {}
 
     public static ConfigurationManager getInstance() {
-        if (configurationManager == null) {
-            configurationManager = new ConfigurationManager();
-        }
-
         return configurationManager;
     }
 

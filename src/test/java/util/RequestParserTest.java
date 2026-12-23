@@ -1,8 +1,9 @@
 package util;
 
 import conf.Configuration;
-import conf.ConfigurationConstants;
 import conf.MasterConfiguration;
+import core.Role;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
@@ -24,7 +25,7 @@ class RequestParserTest {
     @BeforeAll
     void init() {
         conf = new MasterConfiguration();
-        conf.setRole(ConfigurationConstants.ROLE.MASTER);
+        conf.setRole(Role.MASTER);
     }
 
 

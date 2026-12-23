@@ -6,13 +6,14 @@ import requests.model.Client;
 import java.io.IOException;
 import java.util.concurrent.locks.ReentrantLock;
 
+import lombok.NoArgsConstructor;
+
+@NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public final class CommandExecutor {
 
     private static final CommandExecutor INSTANCE = new CommandExecutor();
 
     private final ReentrantLock lock = new ReentrantLock();
-
-    private CommandExecutor() {}
 
     public static CommandExecutor getInstance() {
         return INSTANCE;
