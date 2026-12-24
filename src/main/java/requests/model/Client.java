@@ -23,6 +23,8 @@ public class Client implements Observer {
     private int requestsInWindow;
     private final List<Request> queuedRequests;
     private final Set<Channel> subscribedChannels;
+    private static final int WRITE_BATCH_FLUSH_THRESHOLD_BYTES = 64 * 1024;
+
     private final java.io.ByteArrayOutputStream pendingWrites = new java.io.ByteArrayOutputStream();
     private boolean batchingWrites;
 
@@ -79,19 +81,28 @@ public class Client implements Observer {
 
     public synchronized void flushWriteBatch() throws IOException {
         batchingWrites = false;
-        if (pendingWrites.size() == 0) {
-            return;
-        }
-        byte[] bytes = pendingWrites.toByteArray();
-        pendingWrites.reset();
-        writeFully(bytes);
+        flushPendingLocked();
     }
 
     public synchronized void write(byte[] bytes) throws IOException {
         if (batchingWrites) {
             pendingWrites.write(bytes, 0, bytes.length);
+            // Bound the buffered batch (and its latency) on very large replies:
+            // flush mid-batch once the threshold is reached, keep batching.
+            if (pendingWrites.size() >= WRITE_BATCH_FLUSH_THRESHOLD_BYTES) {
+                flushPendingLocked();
+            }
             return;
         }
+        writeFully(bytes);
+    }
+
+    private void flushPendingLocked() throws IOException {
+        if (pendingWrites.size() == 0) {
+            return;
+        }
+        byte[] bytes = pendingWrites.toByteArray();
+        pendingWrites.reset();
         writeFully(bytes);
     }
 
