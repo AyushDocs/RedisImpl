@@ -69,7 +69,7 @@ public class MasterReplicationHandler extends Thread {
                     Client client = replica.getClient();
                     client.write(request);
                 } catch (IOException e) {
-                    log.debug("Exception propagating request to replica; removing replica.", e);
+                    log.warn("Exception propagating request to replica; removing replica.", e);
                     configuration.removeReplica(replica);
                     replica.getClient().closeConnection();
                 }

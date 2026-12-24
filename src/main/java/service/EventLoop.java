@@ -48,6 +48,7 @@ public class EventLoop {
              ServerSocketChannel serverChannel = ServerSocketChannel.open()) {
 
             serverChannel.bind(new InetSocketAddress(conf.getPort()));
+            log.info("Listening on port {}", conf.getPort());
             serverChannel.configureBlocking(false);
             serverChannel.register(selector, SelectionKey.OP_ACCEPT);
 
@@ -84,7 +85,7 @@ public class EventLoop {
         try {
             ByteBuffer buffer = client.getBuffer();
             if (!client.ensureBufferCapacity()) {
-                log.debug("Closing client: request exceeds maximum frame buffer size of {} bytes",
+                log.warn("Closing client: request exceeds maximum frame buffer size of {} bytes",
                         MAX_FRAME_BUFFER_BYTES);
                 closeClient(key, client);
                 return;
@@ -117,7 +118,7 @@ public class EventLoop {
                             buffer.position(commandStart);
                             break;
                         } catch (IOException e) {
-                            log.debug("Invalid request from client", e);
+                            log.warn("Invalid request from client", e);
                             closeAfterBatch = true;
                             break;
                         }
@@ -126,7 +127,7 @@ public class EventLoop {
                             request.setClient(client);
                             handlerChain.doFilter(request, new Response());
                         } catch (IOException e) {
-                            log.debug("Client request failed", e);
+                            log.warn("Client request failed", e);
                             closeAfterBatch = true;
                             break;
                         }
@@ -137,7 +138,7 @@ public class EventLoop {
                     try {
                         client.flushWriteBatch();
                     } catch (IOException e) {
-                        log.debug("Failed to flush batched replies", e);
+                        log.warn("Failed to flush batched replies", e);
                         closeAfterBatch = true;
                     }
                     client.compactBuffer();
