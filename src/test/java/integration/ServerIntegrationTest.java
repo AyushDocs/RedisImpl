@@ -577,6 +577,7 @@ class ServerIntegrationTest {
         Path dir = Files.createTempDirectory("redis-it-aof-spaces");
         int testPort = freePort();
         Process process = startServer(testPort, dir, null);
+        long pttlBeforeShutdown;
         try (RespClient c = new RespClient(testPort)) {
             assertEquals(1L, c.send("LPUSH", "tasks", "build redis clone"));
             assertEquals(new Simple("OK"), c.send("SET", "greeting", "hello wide world"));
@@ -584,9 +585,13 @@ class ServerIntegrationTest {
             assertEquals(new Simple("OK"), c.send("SET", "ttlkey", "v"));
             assertEquals(1L, c.send("PEXPIRE", "ttlkey", "60000"));
             assertEquals(new Simple("PONG"), c.send("PING")); // ensure postExecute ran
+            pttlBeforeShutdown = (Long) c.send("PTTL", "expiring");
         } finally {
             stop(process);
         }
+        // Downtime must count against the TTL: AOF replay uses the absolute
+        // deadline, so PTTL after restart is ~1.5 s less, not reset to 60000.
+        Thread.sleep(1500);
 
         String aof = Files.readString(dir.resolve("aof.txt"));
         assertTrue(aof.contains("PXAT"), "SET expiry should be AOF-logged as an absolute PXAT deadline");
@@ -602,10 +607,12 @@ class ServerIntegrationTest {
             assertEquals("kept", c.send("GET", "legacy"));
             assertEquals("v", c.send("GET", "expiring"));
             long pttl = (Long) c.send("PTTL", "expiring");
-            assertTrue(pttl > 0 && pttl <= 60000, "expiring PTTL after restart=" + pttl);
+            assertTrue(pttl > 0 && pttl <= pttlBeforeShutdown - 1000,
+                    "expiring PTTL after restart=" + pttl + " (before shutdown=" + pttlBeforeShutdown + ")");
             assertEquals("v", c.send("GET", "ttlkey"));
             long ttlPttl = (Long) c.send("PTTL", "ttlkey");
-            assertTrue(ttlPttl > 0 && ttlPttl <= 60000, "ttlkey PTTL after restart=" + ttlPttl);
+            assertTrue(ttlPttl > 0 && ttlPttl <= pttlBeforeShutdown - 1000,
+                    "ttlkey PTTL after restart=" + ttlPttl + " (before shutdown=" + pttlBeforeShutdown + ")");
         } finally {
             stop(restarted);
         }
