@@ -658,6 +658,61 @@ class ServerIntegrationTest {
         }
     }
 
+    @Test
+    @Order(17)
+    void idleSubscriberReceivesMessageWithoutSending() throws Exception {
+        // Regression guard for batched replies: the subscriber goes fully
+        // idle (no reads pending, nothing sent) while a message is published.
+        // The message must be written to its socket immediately, not sit in
+        // a per-client output buffer waiting for its next read batch.
+        try (RespClient sub = client(); RespClient pub = client()) {
+            assertEquals(new Simple("OK"), pub.send("FLUSHALL"));
+            Object subscribed = sub.send("SUBSCRIBE", "idle:chan");
+            assertTrue(subscribed instanceof List<?>, String.valueOf(subscribed));
+
+            Thread.sleep(500); // subscriber idle: no traffic on its socket
+            assertEquals(1L, pub.send("PUBLISH", "idle:chan", "while-idle"));
+
+            Object message = sub.readReply(); // blocks up to socket timeout
+            assertEquals(List.of("message", "idle:chan", "while-idle"), message);
+
+            Thread.sleep(300); // idle again before a second publish
+            assertEquals(1L, pub.send("PUBLISH", "idle:chan", "again"));
+            assertEquals(List.of("message", "idle:chan", "again"), sub.readReply());
+        }
+    }
+
+    @Test
+    @Order(18)
+    void blpopWakesUpWhenPushArrives() throws Exception {
+        try (RespClient c = client()) {
+            assertEquals(new Simple("OK"), c.send("FLUSHALL"));
+        }
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicReference<Object> result = new AtomicReference<>();
+        AtomicReference<Exception> failure = new AtomicReference<>();
+        Thread blocked = new Thread(() -> {
+            try (RespClient bc = client()) {
+                started.countDown();
+                result.set(bc.send("BLPOP", "it:blpop", "10"));
+            } catch (Exception e) {
+                failure.set(e);
+            }
+        }, "blpop-test-client");
+        blocked.setDaemon(true);
+        blocked.start();
+        assertTrue(started.await(5, TimeUnit.SECONDS));
+        Thread.sleep(300); // let the BLPOP register as blocked on the server
+
+        try (RespClient c = client()) {
+            assertEquals(1L, c.send("LPUSH", "it:blpop", "woken"));
+        }
+        blocked.join(6000);
+        assertFalse(blocked.isAlive(), "BLPOP client was not woken by LPUSH");
+        if (failure.get() != null) throw failure.get();
+        assertEquals(List.of("it:blpop", "woken"), result.get());
+    }
+
     private static long getCounter(int port, String key) throws IOException {
         try (RespClient c = new RespClient(port)) {
             Object value = c.send("GET", key);
