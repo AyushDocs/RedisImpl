@@ -10,7 +10,6 @@ public class AlwaysFsyncStrategy implements FsyncStrategy {
     public void onRequest(String request, BufferedWriter writer, List<String> buffer)
             throws IOException {
         writer.write(request);
-        writer.newLine();
         writer.flush();
     }
 

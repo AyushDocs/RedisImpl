@@ -46,6 +46,6 @@ public class ZRemMasterRequest extends AbstractRequest {
 
         byte[] request = RespSerializer.asArray(requestParts).getBytes(StandardCharsets.UTF_8);
         MasterReplicationHandler.getInstance().propagateRequests(request);
-        AOFPersistenceHandler.getInstance().appendRequest(String.join(" ", requestParts));
+        AOFPersistenceHandler.getInstance().appendRequest(requestParts);
     }
 }

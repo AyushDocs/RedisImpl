@@ -208,6 +208,12 @@ public class InMemoryStorage<K, V extends Comparable<? super V>> implements Stor
     }
 
     @Override
+    public List<V> rPop(K listKey, int count) {
+        purgeIfExpired(listKey);
+        return listStorage.rPop(listKey, count);
+    }
+
+    @Override
     public List<V> lRange(K listKey, int startIdx, int endIdx) {
         purgeIfExpired(listKey);
         return listStorage.lRange(listKey, startIdx, endIdx);

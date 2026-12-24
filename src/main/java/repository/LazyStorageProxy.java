@@ -64,6 +64,11 @@ public final class LazyStorageProxy<K, V extends Comparable<? super V>> implemen
     }
 
     @Override
+    public List<V> rPop(K listKey, int count) {
+        return delegate().rPop(listKey, count);
+    }
+
+    @Override
     public List<V> lRange(K listKey, int startIdx, int endIdx) {
         return delegate().lRange(listKey, startIdx, endIdx);
     }

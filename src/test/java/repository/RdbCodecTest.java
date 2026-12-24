@@ -20,6 +20,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RdbCodecTest {
 
     @Test
+    void parsesListpackEncodingsUsedByRealRedis() throws IOException {
+        java.io.ByteArrayOutputStream blob = new java.io.ByteArrayOutputStream();
+        blob.write(new byte[6]); // total-length + count header, filled in below
+        // 6-bit string "name"
+        appendEntry(blob, new byte[]{(byte) 0x84, 'n', 'a', 'm', 'e'});
+        // 7-bit unsigned integer 24
+        appendEntry(blob, new byte[]{24});
+        // 13-bit signed integer -5: 0xDFFB -> ((0x1F)<<8)|0xFB masked to 13 bits
+        appendEntry(blob, new byte[]{(byte) 0xDF, (byte) 0xFB});
+        // int32 70000 (0xF3, little-endian)
+        appendEntry(blob, new byte[]{(byte) 0xF3, 0x70, 0x11, 0x01, 0x00});
+        blob.write(0xFF); // listpack terminator
+
+        byte[] bytes = blob.toByteArray();
+        bytes[0] = (byte) bytes.length;
+        assertEquals(List.of("name", "24", "-5", "70000"), RdbCodec.parseListpack(bytes));
+    }
+
+    private static void appendEntry(java.io.ByteArrayOutputStream blob, byte[] encoded) throws IOException {
+        blob.write(encoded);
+        blob.write(encoded.length); // backlen (single byte suffices for these short entries)
+    }
+
+    @Test
     void decodesRedisRdbFixture() throws IOException {
         String encoded;
         try (var fixture = getClass().getClassLoader()

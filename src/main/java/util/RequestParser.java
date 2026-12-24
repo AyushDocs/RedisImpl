@@ -129,6 +129,15 @@ public class RequestParser {
         return RequestFactory.createAOFRequest(parts.toArray(new String[0]));
     }
 
+    /**
+     * Parses one RESP-framed AOF command from a read-mode buffer positioned at
+     * '*'. Throws BufferUnderflowException for a truncated final command.
+     */
+    public static requests.Request parseAOFRequest(ByteBuffer buffer) throws IOException {
+        List<String> items = parseItems(buffer);
+        return RequestFactory.createAOFRequest(items.toArray(new String[0]));
+    }
+
     private static List<String> parseItems(ByteBuffer buffer) throws IOException {
         char c = (char) buffer.get();
         if (c != ASTERISK) {

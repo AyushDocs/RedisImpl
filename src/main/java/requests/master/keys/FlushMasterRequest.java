@@ -31,6 +31,6 @@ public class FlushMasterRequest extends AbstractRequest {
         List<String> requestParts = List.of(command.getName());
         byte[] request = RespSerializer.asArray(requestParts).getBytes(StandardCharsets.UTF_8);
         MasterReplicationHandler.getInstance().propagateRequests(request);
-        AOFPersistenceHandler.getInstance().appendRequest(String.join(" ", requestParts));
+        AOFPersistenceHandler.getInstance().appendRequest(requestParts);
     }
 }

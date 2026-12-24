@@ -7,10 +7,15 @@ import requests.Request;
 import requests.model.Client;
 import requests.model.Command;
 import util.RequestParser;
+import util.RespSerializer;
 
 import java.io.*;
+import java.nio.BufferUnderflowException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -44,7 +49,8 @@ public class AOFPersistenceHandler {
         try {
             Path aofPath = Path.of(ConfigurationConstants.AOF_FILE_PATH);
             Files.createDirectories(aofPath.toAbsolutePath().getParent());
-            this.writer = new BufferedWriter(new FileWriter(aofPath.toFile(), true));
+            this.writer = Files.newBufferedWriter(aofPath, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             this.fsyncStrategy = ConfigurationManager.getInstance().getConfiguration().getFsyncStrategy();
             this.buffer = new LinkedList<>();
 
@@ -55,6 +61,11 @@ public class AOFPersistenceHandler {
         } catch (IOException e) {
             log.error("Append only file persistence setup failed", e);
         }
+    }
+
+    /** Appends one command in raw RESP framing, so values may contain spaces. */
+    public synchronized void appendRequest(List<String> requestParts) {
+        appendRequest(RespSerializer.asArray(requestParts));
     }
 
     public synchronized void appendRequest(String request) {
@@ -86,7 +97,6 @@ public class AOFPersistenceHandler {
         try {
             for (String request : buffer) {
                 writer.write(request);
-                writer.newLine();
             }
             writer.flush();
         } catch (IOException e) {
@@ -97,13 +107,78 @@ public class AOFPersistenceHandler {
     }
 
     public boolean loadFromAof() throws IOException {
-        File file = new File(ConfigurationConstants.AOF_FILE_PATH);
-        if (!file.exists() || file.length() == 0) return false;
+        Path path = Path.of(ConfigurationConstants.AOF_FILE_PATH);
+        if (!Files.exists(path) || Files.size(path) == 0) return false;
 
+        byte[] bytes = Files.readAllBytes(path);
         Client dummy = new Client(null);
+
+        int first = 0;
+        while (first < bytes.length && (bytes[first] == '\r' || bytes[first] == '\n'
+                || bytes[first] == ' ' || bytes[first] == '\t')) {
+            first++;
+        }
+        if (first >= bytes.length) {
+            return false;
+        }
+        // New files are a stream of RESP arrays. Legacy space-delimited files
+        // (written before RESP framing) are still replayed for compatibility.
+        return bytes[first] == '*' ? loadRespAof(bytes, dummy) : loadLegacyAof(path, dummy);
+    }
+
+    private boolean loadRespAof(byte[] bytes, Client dummy) throws IOException {
+        ByteBuffer buffer = ByteBuffer.wrap(bytes);
+        boolean loaded = false;
+        int commandNumber = 0;
+
+        while (buffer.position() < buffer.limit()) {
+            int start = buffer.position();
+            byte next = bytes[start];
+            if (next == '\r' || next == '\n' || next == ' ' || next == '\t') {
+                buffer.position(start + 1);
+                continue;
+            }
+            commandNumber++;
+            Request request;
+            try {
+                if (next == '*') {
+                    request = RequestParser.parseAOFRequest(buffer);
+                } else {
+                    // Legacy space-delimited line (files written before RESP framing).
+                    int end = start;
+                    while (end < bytes.length && bytes[end] != '\n') {
+                        end++;
+                    }
+                    String line = new String(bytes, start, end - start, StandardCharsets.UTF_8).strip();
+                    buffer.position(end);
+                    request = RequestParser.parseAOFRequests(line);
+                }
+            } catch (BufferUnderflowException e) {
+                throw new IOException("Truncated AOF command " + commandNumber
+                        + " at byte offset " + start, e);
+            } catch (IOException | RuntimeException e) {
+                throw new IOException("Invalid AOF command " + commandNumber
+                        + " at byte offset " + start, e);
+            }
+            if (Command.INVALID.equals(request.getCommand())) {
+                throw new IOException("Invalid AOF command " + commandNumber
+                        + " at byte offset " + start);
+            }
+            try {
+                request.execute(dummy);
+            } catch (RuntimeException e) {
+                throw new IOException("Failed to apply AOF command " + commandNumber
+                        + " at byte offset " + start, e);
+            }
+            loaded = true;
+        }
+        return loaded;
+    }
+
+    private boolean loadLegacyAof(Path path, Client dummy) throws IOException {
         boolean loaded = false;
 
-        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+        try (BufferedReader br = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             String line;
             int lineNumber = 0;
             while ((line = br.readLine()) != null) {

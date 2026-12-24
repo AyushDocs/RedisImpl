@@ -19,7 +19,7 @@ public class Trie {
         }
     }
     
-    private TrieNode root;
+    private TrieNode root = new TrieNode();
 
     public void insert(String entryId, Integer value) {
         Objects.requireNonNull(value);

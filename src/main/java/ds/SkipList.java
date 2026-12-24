@@ -24,7 +24,7 @@ public class SkipList<T extends Comparable<? super T>> {
     public Node<T> insert(T value, double score) {
         Objects.requireNonNull(value);
 
-        ArrayList<Node<T>> prev = new ArrayList<>(MAX_LEVEL);
+        ArrayList<Node<T>> prev = new ArrayList<>(java.util.Collections.nCopies(MAX_LEVEL, null));
         int[] rank = new int[MAX_LEVEL]; // Rank of the node at all level
 
         Node<T> curr = head;
@@ -99,7 +99,7 @@ public class SkipList<T extends Comparable<? super T>> {
     public Node<T> delete(T value, double score) {
         Objects.requireNonNull(value);
 
-        ArrayList<Node<T>> prev = new ArrayList<>();
+        ArrayList<Node<T>> prev = new ArrayList<>(java.util.Collections.nCopies(MAX_LEVEL, null));
         Node<T> curr = head;
 
         for (int i = nLevels-1; i >= 0; i--) {

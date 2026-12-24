@@ -13,6 +13,7 @@ import requests.slave.keys.ExpireSlaveRequest;
 import requests.slave.keys.FlushSlaveRequest;
 import requests.slave.keys.PersistSlaveRequest;
 import requests.slave.lists.LPopSlaveRequest;
+import requests.slave.lists.RPopSlaveRequest;
 import requests.slave.lists.LPushSlaveRequest;
 import requests.slave.lists.RPushSlaveRequest;
 import requests.slave.strings.AppendSlaveRequest;
@@ -143,6 +144,15 @@ public final class PersistenceCommandServices {
         @Override
         public Request create(List<String> items) {
             return new LPopSlaveRequest(items.get(1),
+                    items.size() > 2 ? Integer.parseInt(items.get(2)) : null);
+        }
+    }
+
+    @Command("RPOP")
+    static final class RPopService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            return new RPopSlaveRequest(items.get(1),
                     items.size() > 2 ? Integer.parseInt(items.get(2)) : null);
         }
     }

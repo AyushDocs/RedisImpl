@@ -24,6 +24,10 @@ public final class RdbCodec {
     private static final int RDB_TYPE_HASH = 4;
     private static final int RDB_TYPE_ZSET_2 = 5;
     private static final int RDB_TYPE_STREAM = 10;
+    private static final int RDB_TYPE_HASH_LISTPACK = 16;
+    private static final int RDB_TYPE_ZSET_LISTPACK = 17;
+    private static final int RDB_TYPE_LIST_QUICKLIST_2 = 18;
+    private static final int MAX_SUPPORTED_VERSION = 17;
     private static final int RDB_OPCODE_EXPIRETIME_MS = 0xFC;
     private static final int RDB_OPCODE_EXPIRETIME = 0xFD;
     private static final int RDB_OPCODE_SELECTDB = 0xFE;
@@ -97,7 +101,7 @@ public final class RdbCodec {
         } catch (NumberFormatException e) {
             throw new IOException("Invalid RDB version", e);
         }
-        if (version < 5 || version > RDB_VERSION) {
+        if (version < 5 || version > MAX_SUPPORTED_VERSION) {
             throw new IOException("Unsupported RDB version: " + version);
         }
 
@@ -173,6 +177,7 @@ public final class RdbCodec {
         }
 
         for (Map.Entry<String, List<String>> entry : snapshot.lists().entrySet()) {
+            if (entry.getValue().isEmpty()) continue;
             Long expiryMillis = expiryAt(snapshot, entry.getKey(), now);
             if (expiryMillis != null && expiryMillis <= now) {
                 continue;
@@ -185,6 +190,7 @@ public final class RdbCodec {
         }
 
         for (Map.Entry<String, Map<String, String>> entry : snapshot.hashes().entrySet()) {
+            if (entry.getValue().isEmpty()) continue;
             Long expiryMillis = expiryAt(snapshot, entry.getKey(), now);
             if (expiryMillis != null && expiryMillis <= now) {
                 continue;
@@ -197,6 +203,7 @@ public final class RdbCodec {
         }
 
         for (Map.Entry<String, Map<String, Double>> entry : snapshot.sortedSets().entrySet()) {
+            if (entry.getValue().isEmpty()) continue;
             Long expiryMillis = expiryAt(snapshot, entry.getKey(), now);
             if (expiryMillis != null && expiryMillis <= now) {
                 continue;
@@ -210,6 +217,7 @@ public final class RdbCodec {
 
         for (Map.Entry<String, List<StorageSnapshot.StreamEntry<String, String>>> entry
                 : snapshot.streams().entrySet()) {
+            if (entry.getValue().isEmpty()) continue;
             Long expiryMillis = expiryAt(snapshot, entry.getKey(), now);
             if (expiryMillis != null && expiryMillis <= now) {
                 continue;
@@ -398,8 +406,163 @@ public final class RdbCodec {
                     applyExpiry(storage, key, expiryMillis);
                 }
             }
+            case RDB_TYPE_HASH_LISTPACK -> {
+                List<String> entries = readListpack(input);
+                if (entries.size() % 2 != 0) {
+                    throw new IOException("RDB hash listpack has an odd number of entries");
+                }
+                if (!expired) {
+                    List<Pair<String, String>> fields = new ArrayList<>();
+                    for (int i = 0; i < entries.size(); i += 2) {
+                        fields.add(new Pair<>(entries.get(i), entries.get(i + 1)));
+                    }
+                    storage.hSet(key, fields);
+                    applyExpiry(storage, key, expiryMillis);
+                }
+            }
+            case RDB_TYPE_ZSET_LISTPACK -> {
+                List<String> entries = readListpack(input);
+                if (entries.size() % 2 != 0) {
+                    throw new IOException("RDB zset listpack has an odd number of entries");
+                }
+                for (int i = 0; i < entries.size(); i += 2) {
+                    double score = parseListpackScore(entries.get(i + 1));
+                    if (!expired) {
+                        storage.zAdd(key, entries.get(i), score);
+                    }
+                }
+                if (!expired) {
+                    applyExpiry(storage, key, expiryMillis);
+                }
+            }
+            case RDB_TYPE_LIST_QUICKLIST_2 -> {
+                long nodes = readPlainLength(input);
+                if (nodes < 0 || nodes > 1_000_000) {
+                    throw new IOException("RDB quicklist node count is out of range: " + nodes);
+                }
+                List<String> values = new ArrayList<>();
+                for (long n = 0; n < nodes; n++) {
+                    long container = readPlainLength(input);
+                    if (container == 1) { // plain node: one element
+                        values.add(readString(input));
+                    } else if (container == 2) { // packed node: listpack blob
+                        values.addAll(readListpack(input));
+                    } else {
+                        throw new IOException("RDB quicklist node container is unsupported: " + container);
+                    }
+                }
+                if (!expired) {
+                    storage.rPush(key, values);
+                    applyExpiry(storage, key, expiryMillis);
+                }
+            }
             default -> throw new IOException("Unsupported RDB object type: " + type);
         }
+    }
+
+    private static double parseListpackScore(String text) throws IOException {
+        return switch (text) {
+            case "inf", "+inf", "Infinity" -> Double.POSITIVE_INFINITY;
+            case "-inf", "-Infinity" -> Double.NEGATIVE_INFINITY;
+            default -> {
+                try {
+                    yield Double.parseDouble(text);
+                } catch (NumberFormatException e) {
+                    throw new IOException("Invalid sorted-set score in RDB listpack: " + text, e);
+                }
+            }
+        };
+    }
+
+    /** Reads a length-prefixed raw (possibly LZF-compressed) RDB string as bytes. */
+    private static byte[] readRawStringBytes(DataInputStream input) throws IOException {
+        Length length = readLength(input);
+        if (!length.encoded) {
+            return readBytes(input, checkedLength(length.value));
+        }
+        if (length.value == 3) {
+            int compressedLength = checkedLength(readPlainLength(input));
+            int uncompressedLength = checkedLength(readPlainLength(input));
+            return decompressLzf(readBytes(input, compressedLength), uncompressedLength);
+        }
+        throw new IOException("Unexpected encoded RDB string for a packed container");
+    }
+
+    private static List<String> readListpack(DataInputStream input) throws IOException {
+        byte[] blob = readRawStringBytes(input);
+        return parseListpack(blob);
+    }
+
+    /** Minimal Redis listpack reader: entries until the 0xFF terminator byte. */
+    static List<String> parseListpack(byte[] blob) throws IOException {
+        if (blob.length < 7) {
+            throw new IOException("RDB listpack is truncated");
+        }
+        int[] pos = {6}; // skip 4-byte total length and 2-byte element count
+        List<String> entries = new ArrayList<>();
+        while (true) {
+            if (pos[0] >= blob.length) {
+                throw new IOException("RDB listpack is missing its terminator");
+            }
+            int encoding = blob[pos[0]++] & 0xFF;
+            if (encoding == 0xFF) {
+                break;
+            }
+            String entry;
+            if ((encoding & 0x80) == 0) {
+                entry = Integer.toString(encoding & 0x7F);
+            } else if ((encoding & 0xC0) == 0x80) {
+                entry = readListpackString(blob, pos, encoding & 0x3F);
+            } else if ((encoding & 0xE0) == 0xC0) {
+                int value = ((encoding & 0x1F) << 8) | nextListpackByte(blob, pos);
+                if ((value & 0x1000) != 0) value -= 0x2000;
+                entry = Integer.toString(value);
+            } else if ((encoding & 0xF0) == 0xE0) {
+                int length = ((encoding & 0x0F) << 8) | nextListpackByte(blob, pos);
+                entry = readListpackString(blob, pos, length);
+            } else {
+                entry = switch (encoding) {
+                    case 0xF0 -> readListpackString(blob, pos, checkedLength(readListpackIntLE(blob, pos, 4)));
+                    case 0xF1 -> Long.toString(readListpackIntLE(blob, pos, 2));
+                    case 0xF2 -> Long.toString(readListpackIntLE(blob, pos, 3));
+                    case 0xF3 -> Long.toString(readListpackIntLE(blob, pos, 4));
+                    case 0xF4 -> Long.toString(readListpackIntLE(blob, pos, 8));
+                    default -> throw new IOException("Unknown RDB listpack encoding: " + encoding);
+                };
+            }
+            entries.add(entry);
+            // Skip the backlen suffix: 7-bit groups, high bit set except the last byte.
+            int backlen;
+            do {
+                backlen = nextListpackByte(blob, pos);
+            } while ((backlen & 0x80) != 0);
+        }
+        return entries;
+    }
+
+    private static String readListpackString(byte[] blob, int[] pos, int length) throws IOException {
+        if (length < 0 || pos[0] + length > blob.length) {
+            throw new IOException("RDB listpack string is truncated");
+        }
+        String value = new String(blob, pos[0], length, StandardCharsets.UTF_8);
+        pos[0] += length;
+        return value;
+    }
+
+    private static int nextListpackByte(byte[] blob, int[] pos) throws IOException {
+        if (pos[0] >= blob.length) {
+            throw new IOException("RDB listpack is truncated");
+        }
+        return blob[pos[0]++] & 0xFF;
+    }
+
+    private static long readListpackIntLE(byte[] blob, int[] pos, int bytes) throws IOException {
+        long value = 0;
+        for (int i = 0; i < bytes; i++) {
+            value |= (long) nextListpackByte(blob, pos) << (i * 8);
+        }
+        int shift = 64 - bytes * 8;
+        return (value << shift) >> shift; // sign-extend
     }
 
     private static void applyExpiry(

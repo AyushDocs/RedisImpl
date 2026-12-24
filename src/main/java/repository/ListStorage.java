@@ -9,6 +9,8 @@ public interface ListStorage<K, V> {
 
     List<V> lPop(K listKey, int count);
 
+    List<V> rPop(K listKey, int count);
+
     List<V> lRange(K listKey, int startIdx, int endIdx);
 
     Integer lLen(K listKey);

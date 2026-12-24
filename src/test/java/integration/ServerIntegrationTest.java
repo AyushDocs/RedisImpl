@@ -248,6 +248,11 @@ class ServerIntegrationTest {
             assertEquals("a", c.send("SET", "it:opt", "b", "XX", "GET"));
             assertEquals("b", c.send("GET", "it:opt"));
 
+            assertEquals(3L, c.send("RPUSH", "it:rpop", "a", "b", "c"));
+            assertEquals("c", c.send("RPOP", "it:rpop"));
+            assertEquals(List.of("b", "a"), c.send("RPOP", "it:rpop", "2"));
+            assertEquals(new Simple("none"), c.send("TYPE", "it:rpop"));
+
             // expiry lifecycle on a string and on a list
             assertEquals(1L, c.send("PEXPIRE", "it:k", "60000"));
             assertEquals(1L, c.send("PERSIST", "it:k"));
@@ -327,14 +332,15 @@ class ServerIntegrationTest {
         }
 
         Path aofPath = dir.resolve("aof.txt");
-        assertTrue(Files.readString(aofPath).contains("SET it:aof flushed"),
-                "AOF should be flushed during graceful shutdown");
+        assertEquals("*3\r\n$3\r\nSET\r\n$6\r\nit:aof\r\n$7\r\nflushed\r\n",
+                Files.readString(aofPath),
+                "AOF should contain raw RESP-framed commands, flushed on shutdown");
 
         InMemoryStorage<String, String> snapshot = new InMemoryStorage<>();
         snapshot.set("it:aof", "from-rdb", null);
         Path rdbPath = dir.resolve("dump.rdb");
         RdbPersistenceHandler.save(snapshot, rdbPath);
-        Files.writeString(aofPath, "SET it:aof from-aof\n");
+        Files.write(aofPath, RespClient.encode("SET", "it:aof", "from-aof"));
         Files.setLastModifiedTime(rdbPath, FileTime.fromMillis(System.currentTimeMillis() + 5000));
 
         Process restarted = startServer(testPort, dir, null);
@@ -563,6 +569,48 @@ class ServerIntegrationTest {
         } finally {
             stop(replMaster);
         }
+    }
+
+    @Test
+    @Order(14)
+    void aofRoundTripsValuesWithSpacesAcrossRestart() throws Exception {
+        Path dir = Files.createTempDirectory("redis-it-aof-spaces");
+        int testPort = freePort();
+        Process process = startServer(testPort, dir, null);
+        try (RespClient c = new RespClient(testPort)) {
+            assertEquals(1L, c.send("LPUSH", "tasks", "build redis clone"));
+            assertEquals(new Simple("OK"), c.send("SET", "greeting", "hello wide world"));
+            assertEquals(new Simple("PONG"), c.send("PING")); // ensure postExecute ran
+        } finally {
+            stop(process);
+        }
+
+        // Legacy space-delimited AOF must still load.
+        Files.writeString(dir.resolve("aof.txt"), "SET legacy kept\n", java.nio.file.StandardOpenOption.APPEND);
+
+        Process restarted = startServer(testPort, dir, null);
+        try (RespClient c = new RespClient(testPort)) {
+            assertEquals(List.of("build redis clone"), c.send("LRANGE", "tasks", "0", "-1"));
+            assertEquals("hello wide world", c.send("GET", "greeting"));
+            assertEquals("kept", c.send("GET", "legacy"));
+        } finally {
+            stop(restarted);
+        }
+    }
+
+    @Test
+    @Order(15)
+    void truncatedRespAofFailsStartup() throws Exception {
+        Path dir = Files.createTempDirectory("redis-it-aof-truncated");
+        byte[] full = RespClient.encode("SET", "k", "value");
+        Files.write(dir.resolve("aof.txt"), java.util.Arrays.copyOf(full, full.length - 3));
+        int testPort = freePort();
+
+        AssertionError error = assertThrows(AssertionError.class,
+                () -> startServer(testPort, dir, null));
+        assertTrue(error.getMessage().contains("Truncated AOF command"),
+                error.getMessage());
+        assertTrue(error.getMessage().contains("exit"), error.getMessage());
     }
 
     private static long getCounter(int port, String key) throws IOException {

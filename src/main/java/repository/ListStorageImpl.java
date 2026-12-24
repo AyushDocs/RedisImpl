@@ -50,6 +50,22 @@ public class ListStorageImpl<K, V> implements ListStorage<K, V> {
     }
 
     @Override
+    public List<V> rPop(K listKey, int count) {
+        List<V> list = listsMap.get(listKey);
+        if (list == null || list.isEmpty()) return Collections.emptyList();
+
+        List<V> poppedElements = new LinkedList<>();
+        int toPop = Math.min(count, list.size());
+        for (int i = 0; i < toPop; i++) {
+            poppedElements.add(list.remove(list.size() - 1));
+        }
+        if (list.isEmpty()) {
+            listsMap.remove(listKey);
+        }
+        return poppedElements;
+    }
+
+    @Override
     public List<V> lRange(K listKey, int startIdx, int endIdx) {
         List<V> list = listsMap.get(listKey);
         if (list == null || list.isEmpty()) return Collections.emptyList();

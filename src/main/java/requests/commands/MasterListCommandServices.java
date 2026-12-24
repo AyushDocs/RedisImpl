@@ -6,6 +6,7 @@ import requests.Request;
 import requests.RequestCreator;
 import requests.master.lists.BLPopMasterRequest;
 import requests.master.lists.LPopMasterRequest;
+import requests.master.lists.RPopMasterRequest;
 import requests.master.lists.LPushMasterRequest;
 import requests.master.lists.RPushMasterRequest;
 
@@ -38,6 +39,15 @@ public final class MasterListCommandServices {
         @Override
         public Request create(List<String> items) {
             return new LPopMasterRequest(items.get(1),
+                    items.size() == 3 ? Integer.parseInt(items.get(2)) : null);
+        }
+    }
+
+    @Command("RPOP")
+    static final class RPopService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            return new RPopMasterRequest(items.get(1),
                     items.size() == 3 ? Integer.parseInt(items.get(2)) : null);
         }
     }

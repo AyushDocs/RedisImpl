@@ -59,8 +59,12 @@ public class SortedSet<T extends Comparable<? super T>> {
     }
 
     public List<T> zRange(int startIdx, int endIdx) {
-        if (startIdx > zCard() || startIdx > endIdx) return Collections.emptyList();
-        endIdx = Math.min(endIdx, zCard());
+        int card = zCard();
+        if (startIdx < 0) startIdx += card;
+        if (endIdx < 0) endIdx += card;
+        if (startIdx < 0) startIdx = 0;
+        if (endIdx < 0 || startIdx >= card || startIdx > endIdx) return Collections.emptyList();
+        endIdx = Math.min(endIdx, card - 1);
 
         return skipList.range(startIdx, endIdx);
     }
