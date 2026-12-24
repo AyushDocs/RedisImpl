@@ -16,10 +16,10 @@ public class LoggingRequestDecorator extends RequestDecorator {
     @Override
     public void execute(Client client) throws IOException {
         Command command = delegate.getCommand();
-        log.info("Executing command: {}", command);
+        log.debug("Executing command: {}", command);
         try {
             delegate.execute(client);
-            log.info("Command completed: {}", command);
+            log.debug("Command completed: {}", command);
         } catch (IOException e) {
             log.error("Command failed: {} - {}", command, e.getMessage());
             throw e;

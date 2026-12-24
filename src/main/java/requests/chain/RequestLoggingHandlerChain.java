@@ -11,7 +11,7 @@ public class RequestLoggingHandlerChain extends AbstractRequestHandlerChain {
 
     @Override
     public boolean doFilter(Request request, Response response, Next next) throws IOException {
-        log.info("Request received: {}", request.getCommand());
+        log.debug("Request received: {}", request.getCommand());
         return passToNext(request, response, next);
     }
 }

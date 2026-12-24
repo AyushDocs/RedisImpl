@@ -14,9 +14,9 @@ public class ResponseLoggingHandlerChain extends AbstractRequestHandlerChain {
         try {
             boolean handled = passToNext(request, response, next);
             if (response.isEmpty()) {
-                log.info("Response sent for command: {}", request.getCommand());
+                log.debug("Response sent for command: {}", request.getCommand());
             } else {
-                log.info("Response sent for command: {} -> {}", request.getCommand(), response.getResponseAsStr());
+                log.debug("Response sent for command: {} -> {}", request.getCommand(), response.getResponseAsStr());
             }
             return handled;
         } catch (IOException e) {
