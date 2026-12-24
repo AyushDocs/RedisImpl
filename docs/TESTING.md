@@ -28,7 +28,12 @@
   replay), absolute-expiry AOF replay (a key's `PTTL` keeps counting down
   across downtime instead of resetting, and a key whose `PEXPIREAT` deadline
   is already past does not exist after startup), AOF preferred over a newer
-  `dump.rdb`, and a truncated RESP AOF failing startup. Unit tests cover parsers (including every split point and listpack
+  `dump.rdb`, a truncated RESP AOF failing startup, a publish delivered to a
+  fully idle subscriber, and `BLPOP` waking when another client pushes.
+  `ClientWriteBatchTest` covers batched-reply flushing at the 64 KiB
+  threshold, and `ValidationEquivalenceTest` checks the fast validation
+  path's error messages against full Bean Validation for 17 request types
+  (plus a non-`@NotNull` fallback case). Unit tests cover parsers (including every split point and listpack
   decoding) and individual command classes. RDB files were additionally
   cross-checked manually against real Redis (see the README's Benchmark
   section for the exact `redis-server --version` output) in both directions;

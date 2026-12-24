@@ -256,8 +256,9 @@ See [Key expiry](#key-expiry) below for details.
 - A large array is re-parsed from the start on each read, so fragmented very
   large arrays have quadratic re-parsing cost.
 - Replies produced while processing one read are accumulated in a per-client
-  buffer and written to the socket once at the end of the batch (replication
-  propagation and pub/sub writes outside a batch go directly).
+  buffer and written to the socket once at the end of the batch, flushing
+  mid-batch whenever the buffer reaches 64 KiB (replication propagation and
+  pub/sub writes outside a batch go directly).
 - That write loops `SocketChannel.write` until the buffer is fully written, so
   partial writes are not silently truncated for a responsive client.
 - There is still no `OP_WRITE` output queue or backpressure: a very slow or
@@ -371,15 +372,24 @@ warm:
 redis-benchmark -p <port> -t set,get -n 1000000 -c 50 -P 16
 ```
 
-| Server | SET (req/s) | GET (req/s) |
-| --- | ---: | ---: |
-| This implementation | 156,838 | 430,293 |
-| Real Redis 8.12.2 | 300,933 | 641,437 |
+Medians of three measured runs per server (warm-up discarded before each
+mode), same methodology for `-P 16` (pipelined) and `-P 1` (no pipelining):
 
-That is roughly **52% of Redis's SET throughput and 67% of its GET throughput**
-under this workload. This implementation is still unoptimized; the point of
-the number is the comparison, not the absolute value. Repeated runs varied
-(SET ~157k–160k req/s, GET ~411k–480k req/s).
+| Mode | Server | SET (req/s) | GET (req/s) |
+| --- | --- | ---: | ---: |
+| `-P 16` | This implementation | 172,861 | 466,200 |
+| `-P 16` | Real Redis 8.12.2 | 265,816 | 550,964 |
+| `-P 1` | This implementation | 51,501 | 64,234 |
+| `-P 1` | Real Redis 8.12.2 | 62,676 | 66,041 |
+
+With pipelining that is roughly **65% of Redis's SET throughput and 85% of its
+GET throughput**; without pipelining (`-P 1`) both servers converge
+(ours ~82% SET / ~97% GET), since throughput is then bound by round-trip
+latency rather than per-request work — the batched-write gain above is
+mostly a pipelined-mode gain. This implementation is still unoptimized; the
+point of the numbers is the comparison, not the absolute values. SET now
+trails GET by a wide margin under pipelining, which points at the AOF append
+path (only writes touch it); that path has not yet been profiled.
 
 How it got there (measured at each step, same methodology):
 
