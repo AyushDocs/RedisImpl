@@ -373,23 +373,34 @@ redis-benchmark -p <port> -t set,get -n 1000000 -c 50 -P 16
 
 | Server | SET (req/s) | GET (req/s) |
 | --- | ---: | ---: |
-| This implementation | 62,956 | 108,366 |
-| Real Redis 8.12.2 | 314,663 | 596,659 |
+| This implementation | 156,838 | 430,293 |
+| Real Redis 8.12.2 | 300,933 | 641,437 |
 
-That is roughly **20% of Redis's SET throughput and 18% of its GET throughput**
+That is roughly **52% of Redis's SET throughput and 67% of its GET throughput**
 under this workload. This implementation is still unoptimized; the point of
-the number is the comparison, not the absolute value.
+the number is the comparison, not the absolute value. Repeated runs varied
+(SET ~157k–160k req/s, GET ~411k–480k req/s).
 
-How it got there (measured, same methodology): before batched writes this
-server scored 19,016 SET / 19,253 GET req/s. A JFR profile during the
-benchmark showed the event-loop thread mostly waiting (`EPoll.wait` was 74%
-of native samples), and `strace` counted 200,571 `write` syscalls for 200,000
-requests — one per reply. Replies are now accumulated per read batch and
-written once (13,066 write syscalls for the same 200,000 requests), which
-accounts for the increase above. Per-request logging was tested earlier as an
-explanation and ruled out: turning it down to WARN
-(`-Dorg.slf4j.simpleLogger.defaultLogLevel=warn`) changed throughput by
-within ~1% (19,243 SET / 19,422 GET req/s at the time).
+How it got there (measured at each step, same methodology):
+
+1. **Batched writes** (19,016 / 19,253 → 62,956 / 108,366 req/s). A JFR
+   profile showed the event-loop thread mostly waiting (`EPoll.wait` was 74%
+   of native samples), and `strace` counted 200,571 `write` syscalls for
+   200,000 requests — one per reply. Replies are now accumulated per read
+   batch and written once (13,066 write syscalls for the same 200,000
+   requests).
+2. **Validation fast path** (62,610 / 107,956 → 72,328 / 125,707 req/s in
+   isolation, +15% / +16%). `validator.validate()` was ~25% of on-CPU
+   samples; request types only use field-level `@NotNull`, which is now
+   checked directly from a cached per-class plan, with full Bean Validation
+   as fallback for any other constraint.
+3. **Per-request logging demoted** (→ 159,642 / 411,015 req/s in isolation).
+   Once write-batched, the loop became CPU-bound and log-file writes
+   dominated native samples; at WARN the same benchmark measured
+   122,429 SET / 319,387 GET req/s vs 62,610 / 107,956 at INFO (with
+   validation still full), so the three per-request log lines are now DEBUG
+   instead of INFO. A `TCP_NODELAY` A/B test showed no measurable change
+   (+0.9% / −0.4%) and was not kept.
 
 Local environment: Intel Core i7-10510U @ 1.80 GHz (8 logical CPUs), Linux
 7.0.0-44-generic x86_64, OpenJDK 25.0.5.1 (the build targets Java 21; CI runs
