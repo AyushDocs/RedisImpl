@@ -1,54 +1,43 @@
-# AyushDocs/RedisImpl
+# RedisImpl
 
 ![CI](https://github.com/AyushDocs/RedisImpl/actions/workflows/ci.yml/badge.svg)
 
-A lightweight **Redis re-implementation in Java**, built to understand the internals of Redis such as event loops, data structures, persistence, and replication.
+A Redis-compatible in-memory server written in Java from scratch: a
+single-threaded NIO event loop, RESP parsing, AOF and RDB persistence, and
+master-replica replication. Built to learn how Redis works underneath.
 
-## Overview
-This project implements core Redis functionality from scratch, focusing on performance, networking, and system design concepts behind an in-memory data store
+```bash
+docker compose up -d --build
+redis-cli -p 6379 SET user:1 Alice     # OK
+redis-cli -p 6380 GET user:1           # "Alice" (from the replica)
+```
 
-## Features
-- **Non-blocking Event Loop** with I/O multiplexing  
-- **Core Data Structures**
-  - Strings
-  - Lists
-  - Hashes
-  - Sorted Sets (ZSets)
-  - GeoSpatial data
-- **Pub/Sub messaging**
-- **Streams**
-- **Transactions**
-- **Full-resync replication from an RDB snapshot (no partial resync yet), atomic snapshot-to-stream handover**
-- **Handles TCP-fragmented and pipelined requests with per-client frame buffers, bounded by size and length caps**
-- **Append-Only File (AOF) Persistence**
-- **Redis-compatible RDB snapshots** for strings, lists, hashes, sorted sets, and streams
+## What was hard
 
-RDB save/load supports Redis RDB versions 5–11 for strings, lists, hashes,
-sorted sets, and streams, including expiries on all supported types.
-Unsupported object encodings and databases other than DB 0 are rejected rather
-than silently discarded. On startup, the master prefers a non-empty `aof.txt`
-and falls back to `dump.rdb` only when the AOF is missing or empty; `DATA_DIR`
-defaults to `./data`. Full-resync replication from an RDB snapshot (no partial
-resync yet) is supported. See [Runtime behavior and
-limitations](#runtime-behavior-and-limitations) for the exact guarantees.
+- **TCP framing.** Per-client frame buffers reassemble fragmented and
+  pipelined RESP commands, with size and length caps so a bad client can't
+  crash the server. Tested at every split point.
+- **Replication handover.** The snapshot, replica registration and stream
+  start happen under one lock, and propagation tasks capture their replica
+  set at submission time, so no write is lost or double-applied. Tested with
+  continuous `INCR` during sync.
+- **Recovery.** AOF-first startup, with AOF commands stored as raw RESP so
+  values containing spaces round-trip and a truncated final command is
+  detected. A corrupt file fails loudly (exit code 1) instead of silently
+  falling back to older data.
+- **Extensibility.** Commands register themselves by annotation. No central
+  switch statement to edit.
 
-When `REDIS_PASSWORD` is set, clients must authenticate with `AUTH <password>`
-before issuing other commands. The password is shared by master and replica
-processes; replicas use it during the replication handshake. If it is unset or
-empty, authentication is disabled. Authentication compares passwords without
-early-exit string comparison. The protocol is not encrypted, so use this only
-on trusted networks unless transport encryption is provided externally.
+## Status
 
-The request pipeline can apply a fixed-window rate limit per client
-connection, but it is **disabled by default**. Set
-`REDIS_RATE_LIMIT_MAX_REQUESTS` to a positive integer to allow at most that
-many requests per connection per second; rejected requests receive a RESP
-error and the quota resets at the next one-second window.
+| Works | Known gaps |
+| --- | --- |
+| Strings, lists, hashes, sorted sets, streams, geo | No sets, no `SCAN`, DB 0 only |
+| AOF + RDB persistence (RDB files cross-checked against real Redis, see below) | No partial resync; `PSYNC` snapshot blocks the event loop |
+| Full-resync replication with atomic snapshot-to-stream handover | No backlog/offsets, no reconnect after a failed sync |
+| Pub/sub, transactions, key expiry | No `WATCH`, no pattern pub/sub, no TLS; no `OP_WRITE` queue |
 
-Pub/sub is transient: messages are delivered only to clients subscribed at
-publish time, are not retained, and are routed by exact channel name (no
-pattern matching or message filters). Disconnected clients are detached from
-all channels.
+Details of every gap are in [Runtime behavior and limitations](#runtime-behavior-and-limitations) below.
 
 ## Architecture
 
@@ -107,44 +96,7 @@ No registry or factory map needs to be edited. The scanner supports classes in
 exploded class directories and shaded JARs, and fails fast on duplicate
 command/context registrations.
 
-## Design notes & learning fixes
-
-Small design improvements and correctness fixes made while building the server:
-
-- **Commands are values, not constants.** `requests.model.Command` has no
-  hard-coded list of commands; instances come from `Command.of(...)` and
-  supported commands are determined by discovered `@Command` handlers.
-- **Lombok `@Data` for value objects.** `Command` uses `@Data` for
-  getters/`equals`/`hashCode`, with a custom `toString()` so command names render
-  as `SET`, `GET`, etc.
-- **Typed storage types.** `Storage.typeOf` returns `ValueType`
-  (`STRING`, `LIST`, `HASH`, `ZSET`, `STREAM`, `NONE`); `wireName()` supplies
-  the lowercase name for Redis `TYPE` responses instead of magic strings.
-- **Client state as an enum, not state classes.** The first attempt used a
-  State pattern where every state implemented every action and threw
-  `UnsupportedOperationException` for invalid ones. Since the states are just
-  four mutually exclusive modes with simple transitions, `ClientState` is now an
-  enum and `Client` owns guarded transition methods that return `boolean`.
-  Invalid transitions (for example nested `MULTI` or `SUBSCRIBE` during a
-  transaction) return protocol errors instead of throwing exceptions that could
-  escape command execution.
-- **`TTL` vs `PTTL`.** Both share one handler: `PTTL` returns exact remaining
-  milliseconds, while `TTL` rounds to nearest seconds with
-  `(remaining + 500) / 1000`. Missing keys return `-2`, keys with no expiry
-  return `-1`, and replies use 64-bit integers to avoid overflow on long TTLs.
-- **Command execution serialization.** Normal commands run on the single event
-  loop, but blocking-op threads, replication, and the expiry sweep also touch
-  storage and clients. A shared `CommandExecutor` lock serializes request
-  execution, blocking callbacks, close/pub-sub disconnects, replicated request
-  apply, RDB restore, and expiry sweeps. Locking each `doExecute()` on a fresh
-  request instance would not coordinate concurrent commands, and atomics alone
-  would not make multi-step operations (`INCR`, `BLPOP`, `SET NX`) atomic.
-- **Segregated storage interfaces.** `StreamStorage` and `SortedSetStorage` are
-  separate interfaces instead of one combined interface with `UnsupportedOperationException`
-  stubs in each implementation; `Storage` extends both.
-- **Supporting shared-state fixes.** `RepositoryManager` uses a `static final`
-  lazy proxy, replicas are tracked in a concurrent set, and AOF append/periodic
-  flush operations are synchronized around the shared buffer.
+Design notes and implementation lessons are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Supported commands
 
@@ -153,7 +105,7 @@ Small design improvements and correctness fixes made while building the server:
 | Connection | `AUTH` `CLIENT` (stub) `HELLO` `SELECT` (DB 0 only) `QUIT` `PING` `ECHO` `COMMAND` `INFO` |
 | Keys | `DEL` `EXISTS` `KEYS` `TYPE` `FLUSHALL` `FLUSHDB` `TTL` `PTTL` `EXPIRE` `PEXPIRE` `PERSIST` |
 | Strings | `SET` (PX/EX/NX/XX/GET/KEEPTTL) `GET` `MGET` `MSET` `INCR` `INCRBY` `DECRBY` `APPEND` `STRLEN` |
-| Lists | `LPUSH` `RPUSH` `LPOP` `LRANGE` `LLEN` `BLPOP` |
+| Lists | `LPUSH` `RPUSH` `LPOP` `RPOP` `LRANGE` `LLEN` `BLPOP` |
 | Hashes | `HSET` `HSETNX` `HGET` `HMGET` `HGETALL` `HKEYS` `HVALS` `HEXISTS` `HLEN` `HDEL` `HINCRBY` |
 | Sorted sets | `ZADD` `ZREM` `ZRANK` `ZCARD` `ZSCORE` `ZRANGE` |
 | Streams | `XADD` `XRANGE` `XREAD` |
@@ -246,15 +198,25 @@ See [Key expiry](#key-expiry) below for details.
 - On graceful shutdown the AOF is flushed before the RDB snapshot is saved.
   With the default `EVERY_SEC` policy, writes are buffered for up to one second;
   a hard crash can lose unflushed writes.
-- If an AOF line is malformed or cannot be applied, loading throws
-  `IOException` with the line number and startup fails with exit status 1
-  instead of silently falling back to `dump.rdb`. A corrupt RDB also fails
-  startup. There is no truncated-AOF recovery: AOF lines have no
-  framing/checksum, so a truncation that still parses as a valid command (for
-  example cutting a value token short) cannot be detected.
-- AOF lines are space-delimited (`SET key value ...`), so values containing
-  spaces are not round-tripped, and TTL-bearing commands are replayed as
-  relative delays rather than absolute deadlines.
+- AOF commands are stored as raw RESP arrays, so values containing spaces
+  round-trip correctly. If a command is malformed, cannot be applied, or is
+  truncated (a crash mid-write), loading throws `IOException` with the command
+  number/byte offset and startup fails with exit status 1 instead of silently
+  falling back to `dump.rdb`. A corrupt RDB also fails startup. Files written
+  by older versions in the legacy space-delimited line format are still
+  replayed for compatibility (new writes are always RESP-framed). TTL-bearing
+  commands are replayed as relative delays rather than absolute deadlines.
+- **RDB format scope.** This server writes RDB version 11 using plain
+  encodings for strings, lists, hashes and sorted sets (type 5, binary
+  scores). It reads versions 5–17, including the listpack and quicklist-2
+  encodings modern Redis writes for hashes, sorted sets and lists, and
+  rejects unsupported encodings loudly rather than discarding data. Streams
+  use a custom payload in this server's own files only — they do not
+  interoperate with real Redis stream RDB encodings, and there is no set type.
+  Cross-checked both directions against real `redis-server` 8.12.2 in
+  December 2026 (this server loaded a Redis dump and Redis loaded this
+  server's dump; strings/lists/hashes/zsets and expiries matched). That check
+  is manual, not part of CI.
 
 ### Key expiry
 
@@ -275,11 +237,11 @@ See [Key expiry](#key-expiry) below for details.
 
 ### Tested client coverage
 
-- Covered by 13 integration tests using a custom RESP client, not the real
-  `redis-cli`. There is no automated compatibility suite using the real
-  `redis-cli`. The Docker healthcheck only runs `redis-cli ... PING` (expecting
-  `PONG`). `ServerIntegrationTest` uses a small custom RESP client (one test
-  sends `CLIENT SETINFO lib-name redis-cli` as a protocol stub check).
+- Integration tests live in `ServerIntegrationTest` and use a custom RESP
+  client, not the real `redis-cli` (one test sends
+  `CLIENT SETINFO lib-name redis-cli` as a protocol stub check). There is no
+  automated compatibility suite using the real `redis-cli`; the Docker
+  healthcheck only runs `redis-cli ... PING` (expecting `PONG`).
 - Socket-level integration tests exercise: `PING`, `PING hello`,
   `CLIENT SETINFO`, `HELLO`, `HELLO 3`, `SELECT 0`, rejected `SELECT 1`,
   `SET`/`GET`, `MSET`/`MGET`, `APPEND`, `STRLEN`, `INCR` (non-integer error,
@@ -292,54 +254,38 @@ See [Key expiry](#key-expiry) below for details.
   at a time plus an every-split-point loop over a command (also covered at unit
   level for every prefix in `RequestParserTest`), pipelined commands in one
   write, oversized/invalid length rejection, a >4 KB RDB snapshot transferred
-  across reads during replication, and continuous `INCR` during PSYNC (20
-  iterations) asserting no duplication on the replica. Unit tests cover
-  parsers and individual command classes. Compatibility with a real
+  across reads during replication, continuous `INCR` during PSYNC (20
+  iterations) asserting no duplication on the replica, RESP-framed AOF
+  round-tripping values with spaces across a restart (plus legacy-format
+  replay), and a truncated RESP AOF failing startup. Unit tests cover parsers
+  (including every split point and listpack decoding) and individual command
+  classes. RDB files were additionally cross-checked manually against real
+  Redis 8.12.2 in both directions (see above); compatibility with a real
   `redis-cli` beyond `PING` is not claimed.
-
-## Limitations
-
-- DB 0 only (`SELECT` rejects other indexes); `KEYS` is an O(n) scan (no `SCAN`).
-- RDB: versions 5–11, strings/lists/hashes/sorted sets/streams and expiries are
-  supported; unsupported encodings and databases other than DB 0 are rejected
-  loudly instead of being silently dropped.
-- No pattern pub/sub (`PSUBSCRIBE`), no stream consumer groups, no Lua, no ACL/TLS:
-  `AUTH` is a single shared plaintext password for trusted networks only.
-- Single-threaded event loop: one expensive/blocking operation stalls all
-  clients; no eviction/`maxmemory` policy; writes loop until complete but
-  there is no `OP_WRITE` response queue/backpressure, and the 64 MiB frame
-  cap is per connection with no global memory budget (see above).
-- Replication is full-sync only, with no backlog, partial resync, reconnect
-  after a failed sync/stream, or non-blocking snapshotting (see above).
-- AOF persistence uses a space-delimited line format, relative TTL replay, and
-  every-second flushing by default; corrupt/truncated selected persistence
-  files fail startup (see above).
 
 ## Benchmark
 
-Start the server, then run `python3 scripts/benchmark.py`. It uses a Python 3 RESP
-client (not `redis-benchmark`) to measure loopback PING and mixed SET/GET
-throughput and client-side RTT. Each connection sends one command and waits for
-its reply before sending the next; there is no pipelining. Defaults are 16
-concurrent clients, 80 requests per client per round, and 3 rounds per
-invocation. That is 3,840 measured commands per workload per invocation.
-`REDIS_PASSWORD` is used when set. SET/GET writes and deletes temporary keys,
-though AOF may retain the benchmark commands.
+Measured with `redis-benchmark` (identical command for both servers, same
+machine, December 2026):
 
-Recorded local results from six invocations (18 rounds per workload):
+```bash
+redis-benchmark -p <port> -t set,get -n 100000 -c 50 -P 16
+```
 
-| Workload | Median of six invocation medians | Range of invocation medians |
+| Server | SET (req/s) | GET (req/s) |
 | --- | ---: | ---: |
-| PING | 12,866 ops/s | 9,850–19,002 ops/s |
-| SET+GET | 10,565 ops/s | 7,143–16,214 ops/s |
+| This implementation | 15,342 | 19,059 |
+| Real Redis 8.12.2 | 310,559 | 469,484 |
 
-The median of the six reported p95 RTTs was 3.56 ms for PING and 3.82 ms for
-SET+GET. The throughput range shows notable run-to-run variation; these are
-local measurements, not a comparison with Redis.
+That is roughly **5% of Redis's SET throughput and 4% of its GET throughput**
+under this workload. The gap is expected for an unoptimized single-threaded
+JVM implementation with per-request logging; the point of the number is the
+comparison, not the absolute value.
 
-Environment: Intel Core i7-10510U @ 1.80 GHz (8 logical CPUs), Linux
-7.0.0-44-generic x86_64, OpenJDK 25.0.5.1, and Python 3.12.3. These numbers
-predate disabling the default rate limit — re-run locally for current figures.
+Local environment: Intel Core i7-10510U @ 1.80 GHz (8 logical CPUs), Linux
+7.0.0-44-generic x86_64, OpenJDK 25.0.5.1 (the build targets Java 21).
+`scripts/benchmark.py` is an older Python client script kept for reference;
+it is not comparable to the `redis-benchmark` figures above.
 
 ## Tech Stack
 - **Language:** Java  
@@ -350,7 +296,8 @@ predate disabling the default rate limit — re-run locally for current figures.
 
 ## Getting Started
 
-Prerequisites: Java 21 and Maven (or Docker).
+Prerequisites: Java 21 or newer and Maven (or Docker). The build targets
+Java 21; development and benchmarking used OpenJDK 25.
 
 ### Option A: Docker Compose (30-second demo)
 ```bash
@@ -369,6 +316,18 @@ Run a single master only with `docker build -t redis-clone .` and
 `docker run -p 6379:6379 redis-clone`. Set `REDIS_PASSWORD` in the
 environment to enable `AUTH`; `DATA_DIR` defaults to `/data` in containers
 and `./data` locally.
+
+### Configuration notes
+
+- When `REDIS_PASSWORD` is set, clients must `AUTH <password>` before other
+  commands (the same password is used by master and replica). Unset/empty
+  disables authentication. Passwords are compared without early exit, but the
+  protocol is plaintext — trusted networks only.
+- An optional per-connection fixed-window rate limit exists but is **disabled
+  by default**; set `REDIS_RATE_LIMIT_MAX_REQUESTS` to a positive integer to
+  cap requests per connection per second.
+- Pub/sub is transient: messages go only to clients subscribed at publish
+  time (exact channel name, no pattern matching) and are not retained.
 
 ### Option B: Local jar
 ```bash
