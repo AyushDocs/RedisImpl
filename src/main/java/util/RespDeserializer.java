@@ -32,8 +32,6 @@ public class RespDeserializer {
     }
 
     public static List<Object> parseArray(ByteBuffer buffer) throws IOException {
-        List<Object> items = new ArrayList<>();
-
         int len = readLength(buffer);
         if (len == -1) {
             return null;
@@ -44,6 +42,8 @@ public class RespDeserializer {
         if (len > MAX_ARRAY_ELEMENTS) {
             throw new IOException("Array length " + len + " exceeds maximum " + MAX_ARRAY_ELEMENTS);
         }
+        // Do not size storage from the declared length before the elements arrive.
+        List<Object> items = new ArrayList<>(Math.min(len, 16));
         for (int i = 0; i < len; i++) {
             items.add(parse(buffer));
         }

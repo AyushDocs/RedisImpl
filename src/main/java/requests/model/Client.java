@@ -54,8 +54,22 @@ public class Client implements Observer {
         return true;
     }
 
+    /**
+     * Compacts unread bytes to the start of the frame buffer and releases an
+     * oversized buffer once it becomes empty.
+     */
+    public void compactBuffer() {
+        buffer.compact();
+        if (buffer.position() == 0 && buffer.capacity() > INITIAL_FRAME_BUFFER_BYTES) {
+            buffer = ByteBuffer.allocate(INITIAL_FRAME_BUFFER_BYTES);
+        }
+    }
+
     public void write(byte[] bytes) throws IOException {
-        socketChannel.write(ByteBuffer.wrap(bytes));
+        ByteBuffer out = ByteBuffer.wrap(bytes);
+        while (out.hasRemaining()) {
+            socketChannel.write(out);
+        }
     }
 
     public void closeConnection() {

@@ -84,7 +84,7 @@ public class EventLoop {
         try {
             ByteBuffer buffer = client.getBuffer();
             if (!client.ensureBufferCapacity()) {
-                log.warn("Closing client: request exceeds maximum frame buffer size of {} bytes",
+                log.debug("Closing client: request exceeds maximum frame buffer size of {} bytes",
                         MAX_FRAME_BUFFER_BYTES);
                 closeClient(key, client);
                 return;
@@ -130,13 +130,13 @@ public class EventLoop {
                         }
                     }
                 } finally {
-                    buffer.compact();
+                    client.compactBuffer();
                 }
             } finally {
                 CommandExecutor.getInstance().unlock();
             }
         } catch (Exception e) {
-            log.debug("Unexpected error while handling client", e);
+            log.warn("Unexpected error while handling client", e);
             closeClient(key, client);
         }
     }

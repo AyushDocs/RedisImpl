@@ -9,6 +9,7 @@ import requests.AbstractRequest;
 import requests.model.Client;
 import requests.model.Command;
 import requests.model.Response;
+import service.CommandExecutor;
 import service.MasterReplicationHandler;
 
 import java.io.IOException;
@@ -24,6 +25,16 @@ public class PSyncMasterRequest extends AbstractRequest {
         super(Command.of("PSYNC"));
         ConfigurationManager configurationManager = ConfigurationManager.getInstance();
         this.configuration = (MasterConfiguration) configurationManager.getConfiguration();
+    }
+
+    @Override
+    public void execute(Client client) throws IOException {
+        CommandExecutor.getInstance().lock();
+        try {
+            super.execute(client);
+        } finally {
+            CommandExecutor.getInstance().unlock();
+        }
     }
 
     @Override
@@ -43,6 +54,8 @@ public class PSyncMasterRequest extends AbstractRequest {
         System.arraycopy(rdbBytes, 0, data, header.length, rdbBytes.length);
         client.write(data);
 
+        // Still under the same lock as snapshot creation and RDB write: no
+        // command can commit between the snapshot and replica registration.
         configuration.addReplica(new Replica(client));
 
         MasterReplicationHandler handler = MasterReplicationHandler.getInstance();

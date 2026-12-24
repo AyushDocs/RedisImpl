@@ -73,6 +73,27 @@ class RequestParserTest {
         assertInstanceOf(AuthRequest.class, requests.get(0));
     }
 
+    @Test
+    void everyPrefixOfACommandIsIncompleteNotInvalid() throws IOException {
+        byte[] full = "*3\r\n$3\r\nSET\r\n$3\r\nkey\r\n$5\r\nvalue\r\n"
+                .getBytes(StandardCharsets.UTF_8);
+
+        for (int split = 1; split < full.length; split++) {
+            ByteBuffer buffer = ByteBuffer.allocate(full.length);
+            buffer.put(full, 0, split);
+
+            List<Request> partial = RequestParser.parseRequests(buffer, conf);
+            assertTrue(partial.isEmpty(), "split at index " + split);
+            assertEquals(split, buffer.position(),
+                    "partial bytes should be preserved at split " + split);
+
+            buffer.put(full, split, full.length - split);
+            List<Request> complete = RequestParser.parseRequests(buffer, conf);
+            assertEquals(1, complete.size(), "split at index " + split);
+            assertEquals(Command.of("SET"), complete.get(0).getCommand());
+        }
+    }
+
     private ByteBuffer requestBuffer(String input) {
         byte[] bytes = input.getBytes(StandardCharsets.UTF_8);
         ByteBuffer buffer = ByteBuffer.allocate(bytes.length);

@@ -60,13 +60,18 @@ public class MasterReplicationHandler extends Thread {
     }
 
     public void propagateRequests(byte[] request) {
+        // Snapshot the target set at submission time. A request committed before
+        // PSYNC must not observe a replica registered by a later PSYNC.
+        List<Replica> targets = List.copyOf(configuration.getReplicas());
         executorService.submit(() -> {
-            for (Replica replica : configuration.getReplicas()) {
+            for (Replica replica : targets) {
                 try {
                     Client client = replica.getClient();
                     client.write(request);
                 } catch (IOException e) {
-                    log.error("Exception propagating request to replica.", e);
+                    log.debug("Exception propagating request to replica; removing replica.", e);
+                    configuration.removeReplica(replica);
+                    replica.getClient().closeConnection();
                 }
             }
         });

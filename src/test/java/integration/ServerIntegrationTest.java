@@ -24,7 +24,10 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -424,6 +427,148 @@ class ServerIntegrationTest {
 
         try (RespClient c = client()) {
             assertEquals(new Simple("PONG"), c.send("PING"));
+        }
+    }
+
+    @Test
+    @Order(11)
+    void byteAtATimeAndEverySplitPointRequestsWork() throws Exception {
+        byte[] oneByteRequest = RespClient.encode("SET", "it:bytewise", "one-byte");
+        try (RespClient c = client()) {
+            for (int i = 0; i < oneByteRequest.length; i++) {
+                c.writeRaw(oneByteRequest, i, 1);
+                Thread.sleep(1);
+            }
+            assertEquals(new Simple("OK"), c.readReply());
+            assertEquals("one-byte", c.send("GET", "it:bytewise"));
+
+            byte[] request = RespClient.encode("SET", "it:every-split", "value");
+            for (int split = 1; split < request.length; split++) {
+                c.writeRaw(request, 0, split);
+                Thread.sleep(1);
+                c.writeRaw(request, split, request.length - split);
+                assertEquals(new Simple("OK"), c.readReply(), "split at index " + split);
+            }
+            assertEquals("value", c.send("GET", "it:every-split"));
+        }
+    }
+
+    @Test
+    @Order(12)
+    void replicationTransfersLargeRdbAcrossReads() throws Exception {
+        Path masterDir = Files.createTempDirectory("redis-it-large-rdb-master");
+        Path replicaDir = Files.createTempDirectory("redis-it-large-rdb-replica");
+        int masterPort = freePort();
+        int replicaPort = freePort();
+        Process replMaster = startServer(masterPort, masterDir, null);
+        Process replReplica = null;
+        String largeValue = "0123456789abcdef".repeat(4096); // 64 KiB, > 4 KB frame buffer
+        try {
+            try (RespClient m = new RespClient(masterPort)) {
+                assertEquals(new Simple("OK"), m.send("SET", "rdb:large", largeValue));
+                assertEquals(new Simple("OK"), m.send("SET", "rdb:small", "ok"));
+            }
+
+            replReplica = startServer(replicaPort, replicaDir, masterPort);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            Object large = null;
+            Object small = null;
+            while (System.nanoTime() < deadline) {
+                try (RespClient r = new RespClient(replicaPort)) {
+                    large = r.send("GET", "rdb:large");
+                    small = r.send("GET", "rdb:small");
+                }
+                if (largeValue.equals(large) && "ok".equals(small)) break;
+                Thread.sleep(100);
+            }
+            assertEquals(largeValue, large);
+            assertEquals("ok", small);
+        } finally {
+            stop(replReplica);
+            stop(replMaster);
+        }
+    }
+
+    @Test
+    @Order(13)
+    void concurrentIncrDuringFullResyncDoesNotDuplicateOnReplica() throws Exception {
+        Path masterDir = Files.createTempDirectory("redis-it-handover-master");
+        int masterPort = freePort();
+        Process replMaster = startServer(masterPort, masterDir, null);
+        try {
+            for (int iteration = 0; iteration < 20; iteration++) {
+                int replicaPort = freePort();
+                Path replicaDir = Files.createTempDirectory("redis-it-handover-replica-" + iteration);
+                AtomicBoolean running = new AtomicBoolean(true);
+                AtomicReference<Throwable> writerError = new AtomicReference<>();
+                CountDownLatch writerStarted = new CountDownLatch(1);
+
+                byte[] incr = RespClient.encode("INCR", "handover:counter");
+                byte[] batch = new byte[incr.length * 10];
+                for (int i = 0; i < 10; i++) {
+                    System.arraycopy(incr, 0, batch, i * incr.length, incr.length);
+                }
+
+                Thread writer = new Thread(() -> {
+                    try (RespClient m = new RespClient(masterPort)) {
+                        while (running.get()) {
+                            m.writeRaw(batch, 0, batch.length);
+                            for (int i = 0; i < 10; i++) {
+                                Object reply = m.readReply();
+                                if (!(reply instanceof Long)) {
+                                    throw new IOException("Unexpected INCR reply: " + reply);
+                                }
+                            }
+                            writerStarted.countDown();
+                        }
+                    } catch (Throwable t) {
+                        if (running.get()) writerError.set(t);
+                    }
+                }, "handover-writer-" + iteration);
+                writer.start();
+
+                Process replReplica = null;
+                try {
+                    assertTrue(writerStarted.await(5, TimeUnit.SECONDS), "writer did not start");
+                    replReplica = startServer(replicaPort, replicaDir, masterPort);
+                    Thread.sleep(150); // keep INCR running across handshake/stream handover
+
+                    running.set(false);
+                    writer.join(5000);
+                    assertFalse(writer.isAlive(), "writer did not stop");
+                    if (writerError.get() != null) {
+                        throw new AssertionError("writer failed", writerError.get());
+                    }
+
+                    long masterValue = getCounter(masterPort, "handover:counter");
+                    assertTrue(masterValue > 0, "expected INCR writes");
+                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                    long replicaValue = -1;
+                    while (System.nanoTime() < deadline) {
+                        replicaValue = getCounter(replicaPort, "handover:counter");
+                        if (replicaValue > masterValue) {
+                            fail("iteration " + iteration + ": duplicate INCR on replica, master="
+                                    + masterValue + " replica=" + replicaValue);
+                        }
+                        if (replicaValue == masterValue) break;
+                        Thread.sleep(20);
+                    }
+                    assertEquals(masterValue, replicaValue,
+                            "iteration " + iteration + ": replica did not catch up");
+                } finally {
+                    running.set(false);
+                    stop(replReplica);
+                }
+            }
+        } finally {
+            stop(replMaster);
+        }
+    }
+
+    private static long getCounter(int port, String key) throws IOException {
+        try (RespClient c = new RespClient(port)) {
+            Object value = c.send("GET", key);
+            return value == null ? 0L : Long.parseLong((String) value);
         }
     }
 }
