@@ -9,6 +9,7 @@ master-replica replication. Built to learn how Redis works underneath.
 ```bash
 docker compose up -d --build
 redis-cli -p 6379 SET user:1 Alice     # OK
+sleep 1                                # replication is asynchronous
 redis-cli -p 6380 GET user:1           # "Alice" (from the replica)
 ```
 
@@ -33,11 +34,78 @@ redis-cli -p 6380 GET user:1           # "Alice" (from the replica)
 | Works | Known gaps |
 | --- | --- |
 | Strings, lists, hashes, sorted sets, streams, geo | No sets, no `SCAN`, DB 0 only |
-| AOF + RDB persistence (RDB files cross-checked against real Redis, see below) | No partial resync; `PSYNC` snapshot blocks the event loop |
-| Full-resync replication with atomic snapshot-to-stream handover | No backlog/offsets, no reconnect after a failed sync |
+| AOF + RDB persistence (RDB files cross-checked against real Redis, see below) | No AOF rewrite/compaction — the file grows without bound and startup replays all of it |
+| Full-resync replication with atomic snapshot-to-stream handover | No partial resync; `PSYNC` snapshot blocks the event loop |
 | Pub/sub, transactions, key expiry | No `WATCH`, no pattern pub/sub, no TLS; no `OP_WRITE` queue |
+| | Stream RDB encoding is custom (not interoperable with real Redis); no `SAVE`/`BGSAVE` — RDB snapshots are written only on shutdown and on `PSYNC` |
 
 Details of every gap are in [Runtime behavior and limitations](#runtime-behavior-and-limitations) below.
+
+## Getting Started
+
+Prerequisites: Java 21 or newer and Maven (or Docker). The build targets
+Java 21; development and benchmarking used OpenJDK 25.
+
+### Option A: Docker Compose (30-second demo)
+```bash
+git clone https://github.com/AyushDocs/RedisImpl.git
+cd RedisImpl
+
+docker compose up -d --build
+redis-cli -p 6379 PING          # PONG
+redis-cli -p 6379 SET user:1 Alice
+redis-cli -p 6379 GET user:1    # Alice
+sleep 1                         # replication is asynchronous; the replica may lag
+redis-cli -p 6380 GET user:1    # Alice (replica, after propagation)
+docker compose down
+```
+
+Run a single master only with `docker build -t redis-clone .` and
+`docker run -p 6379:6379 redis-clone`. Set `REDIS_PASSWORD` in the
+environment to enable `AUTH`; `DATA_DIR` defaults to `/data` in containers
+and `./data` locally.
+
+### Option B: Local jar
+```bash
+mvn clean package
+java -jar target/redis-1.0-SNAPSHOT.jar --port 6379
+# replica: java -jar target/redis-1.0-SNAPSHOT.jar --port 6380 --replicaof "127.0.0.1 6379"
+```
+
+### Configuration notes
+
+- When `REDIS_PASSWORD` is set, clients must `AUTH <password>` before other
+  commands (the same password is used by master and replica). Unset/empty
+  disables authentication. Passwords are compared without early exit, but the
+  protocol is plaintext — trusted networks only.
+- An optional per-connection fixed-window rate limit exists but is **disabled
+  by default**; set `REDIS_RATE_LIMIT_MAX_REQUESTS` to a positive integer to
+  cap requests per connection per second.
+- Pub/sub is transient: messages go only to clients subscribed at publish
+  time (exact channel name, no pattern matching) and are not retained.
+
+### Tests
+```bash
+mvn test   # unit tests + socket-level integration tests (persistence, replication, pub/sub)
+```
+
+### Example Usage
+```bash
+redis-cli -p 6379
+
+SET user:1 Alice
+GET user:1
+SET session:1 abc EX 60
+TTL session:1
+
+LPUSH tasks "build redis clone"
+HSET profile name Alice age 24
+
+MULTI
+SET a 10
+SET b 20
+EXEC
+```
 
 ## Architecture
 
@@ -123,239 +191,200 @@ See [Key expiry](#key-expiry) below for details.
 ### Replication sync
 
 - **Full sync only.** `PSYNC` always answers `+FULLRESYNC <replid> 0` and sends
-  an RDB snapshot; the replica always requests `PSYNC ? -1`. There is no
-  replication backlog, usable offset tracking (the reported
-  `master_repl_offset` is never advanced and replication ACKs send `0`), or
-  partial resync. After the initial
-  TCP retry loop, a disconnect during the handshake, snapshot transfer, or
-  command stream terminates `SlaveReplicationHandler`; the replica does not
-  reconnect or resume. Restarting the replica starts a new full sync. On the
-  master, a replica whose socket errors during propagation is removed and its
-  connection closed.
+  an RDB snapshot; the replica always requests `PSYNC ? -1`.
+- There is no replication backlog or partial resync.
+- Offsets are not tracked usefully: the reported `master_repl_offset` is never
+  advanced and replication ACKs send `0`.
+- **No reconnect.** After the initial TCP retry loop, a disconnect during the
+  handshake, snapshot transfer, or command stream terminates
+  `SlaveReplicationHandler`; the replica does not reconnect or resume.
+  Restarting the replica starts a new full sync.
+- On the master, a replica whose socket errors during propagation is removed
+  and its connection closed.
 - **No snapshot write buffer.** The snapshot is taken and RDB-encoded
   synchronously on the single event-loop thread while the command-execution
   lock is held. There is no fork, copy-on-write, or background snapshot.
-  Writes cannot execute while the snapshot is being encoded, so none are
-  committed concurrently, and writes committed afterwards are propagated
-  through `MasterReplicationHandler`'s shared single-thread executor. There is
-  no per-replica or shared replication buffer/backlog.
+- Writes cannot execute while the snapshot is being encoded, so none are
+  committed concurrently.
+- Writes committed afterwards are propagated through
+  `MasterReplicationHandler`'s shared single-thread executor.
+- There is no per-replica or shared replication buffer/backlog.
 - **Atomic snapshot-to-stream handover.** `PSYNC` holds the command-execution
   lock across snapshot creation, the RDB write, and replica registration, so
   no write can commit between the snapshot and registration.
-  `MasterReplicationHandler.propagateRequests` also snapshots the target
+- `MasterReplicationHandler.propagateRequests` also snapshots the target
   replica set at submission time (`List.copyOf(...)`), so a propagation task
   queued before `PSYNC` can never observe the newly registered replica and
-  re-send a pre-snapshot write after the RDB. This prevents double-applying
-  non-idempotent commands (for example `INCR`). Covered by a test that fires
-  continuous `INCR`s during full resync, 20 iterations, and asserts the
-  replica counter equals the master's.
+  re-send a pre-snapshot write after the RDB.
+- This prevents double-applying non-idempotent commands (for example `INCR`).
+- Covered by a test that fires continuous `INCR`s during full resync, 20
+  iterations, and asserts the replica counter equals the master's.
 - **RDB transfer path.** The replica reads the RDB bulk string
   (`$<len>\r\n<bytes>`, with no trailing CRLF) in `receiveRdbFile` by reading
   exactly `<len>` bytes into a dedicated buffer across as many reads as
   needed; it does not go through `RespDeserializer.parseBulkString` (which
-  expects a trailing CRLF). The replication command stream after the snapshot
-  uses the same per-client growable, compacting frame buffer as the event
-  loop, so fragmented/pipelined replication commands are handled.
+  expects a trailing CRLF).
+- The replication command stream after the snapshot uses the same per-client
+  growable, compacting frame buffer as the event loop, so fragmented/pipelined
+  replication commands are handled.
 
 ### Event loop and clients
 
-- The event loop is a single-threaded Java NIO selector with a per-client
-  `ByteBuffer` (initially 4 KB) attached to the `Client`/selection key. On each
-  readable event it reads more bytes, grows the buffer by doubling up to a
-  64 MiB cap when full, parses complete RESP commands in a loop, executes each
-  immediately, and compacts the buffer to retain an incomplete command.
-  Partial frames from TCP fragmentation and multiple pipelined commands in one
-  read are buffered and handled correctly.
-- A request that would exceed the 64 MiB frame-buffer cap, a declared bulk
-  length above 32 MiB, a negative length other than the `-1` null bulk string,
-  or an array longer than 1,000,000 elements is rejected by closing that
-  client's connection. Declared bulk lengths are validated and checked against
-  the currently buffered bytes before allocating the payload array, and array
-  parsing uses a small initial `ArrayList` capacity (not the declared length),
-  so neither allocation is sized by an unvalidated header. Malformed input
-  from one client is isolated and does not terminate the server. The caps are
-  per connection, so many clients each holding a large buffer can still
-  exhaust memory; there is no global per-server frame memory budget. When a
-  grown buffer becomes empty after compaction it is replaced with a fresh
-  4 KB buffer. Parsing an incomplete command is side-effect free (it only
-  allocates the partially built item list, which is discarded), but a large
-  array is re-parsed from the start on each read, so fragmented very large
-  arrays have quadratic re-parsing cost.
+- The event loop is a single-threaded Java NIO selector.
+- Each client has a `ByteBuffer` (initially 4 KB) attached to its selection key.
+- On a readable event the loop reads more bytes and grows the buffer by
+  doubling, up to a 64 MiB cap, when full.
+- It parses complete RESP commands in a loop and executes each immediately.
+- The buffer is compacted to retain an incomplete command.
+- Partial frames from TCP fragmentation are buffered and handled.
+- Multiple pipelined commands in one read are handled.
+- A request that would exceed the 64 MiB frame-buffer cap closes that client.
+- A declared bulk length above 32 MiB closes that client.
+- A negative length other than `-1` (null bulk string) closes that client.
+- An array longer than 1,000,000 elements closes that client.
+- Declared bulk lengths are validated against the buffered bytes before the
+  payload array is allocated.
+- Array parsing uses a small initial `ArrayList` capacity (not the declared
+  length), so allocation is never sized by an unvalidated header.
+- Malformed input from one client is isolated and does not terminate the server.
+- The caps are per connection, so many clients each holding a large buffer can
+  still exhaust memory; there is no global per-server frame memory budget.
+- When a grown buffer becomes empty after compaction it is replaced with a
+  fresh 4 KB buffer.
+- Parsing an incomplete command is side-effect free (it only allocates the
+  partially built item list, which is discarded).
+- A large array is re-parsed from the start on each read, so fragmented very
+  large arrays have quadratic re-parsing cost.
 - Response/propagation writes loop `SocketChannel.write` until the buffer is
-  fully written, so partial writes are no longer silently truncated for a
-  responsive client. There is still no `OP_WRITE` output queue or
-  backpressure: a very slow or stuck client can stall the single-threaded
-  loop in that write loop instead of having its reply dropped. Expensive
-  commands and synchronous operations (such as `KEYS`, large range replies,
-  and `PSYNC` snapshotting/encoding) likewise stall every client.
+  fully written, so partial writes are not silently truncated for a responsive
+  client.
+- There is still no `OP_WRITE` output queue or backpressure: a very slow or
+  stuck client can stall the single-threaded loop in that write loop instead
+  of having its reply dropped.
+- Expensive commands (`KEYS`, large range replies, `PSYNC`
+  snapshotting/encoding) likewise stall every client while they run.
 
 ### Startup persistence
 
 - **AOF-first:** a non-empty `aof.txt` is replayed; `dump.rdb` is used only if
-  the AOF is absent or empty. File modification times are not consulted, so
-  writes that exist only in the AOF win even when `dump.rdb` has a newer
-  timestamp.
+  the AOF is absent or empty.
+- File modification times are not consulted, so writes that exist only in the
+  AOF win even when `dump.rdb` has a newer timestamp.
+- **What the shutdown RDB is for.** Because startup prefers a non-empty AOF, a
+  `dump.rdb` written on shutdown is ignored whenever an AOF is present. It is
+  loaded only when the AOF is missing or empty, so its remaining uses are a
+  manual/portable backup and seeding a fresh data directory.
 - On graceful shutdown the AOF is flushed before the RDB snapshot is saved.
-  With the default `EVERY_SEC` policy, writes are buffered for up to one second;
+- With the default `EVERY_SEC` policy, writes are buffered for up to one second;
   a hard crash can lose unflushed writes.
+- **No AOF rewrite/compaction.** The AOF grows without bound and startup
+  replays all of it.
 - AOF commands are stored as raw RESP arrays, so values containing spaces
-  round-trip correctly. If a command is malformed, cannot be applied, or is
-  truncated (a crash mid-write), loading throws `IOException` with the command
-  number/byte offset and startup fails with exit status 1 instead of silently
-  falling back to `dump.rdb`. A corrupt RDB also fails startup. Files written
-  by older versions in the legacy space-delimited line format are still
-  replayed for compatibility (new writes are always RESP-framed). TTL-bearing
-  commands are replayed as relative delays rather than absolute deadlines.
+  round-trip correctly.
+- If a command is malformed, cannot be applied, or is truncated (a crash
+  mid-write), loading throws `IOException` with the command number/byte offset
+  and startup fails with exit status 1 instead of silently falling back to
+  `dump.rdb`. A corrupt RDB also fails startup.
+- Files written by older versions in the legacy space-delimited line format are
+  still replayed for compatibility (new writes are always RESP-framed).
+- TTL-bearing commands are written to the AOF as absolute deadlines
+  (`PEXPIREAT` / `SET ... PXAT`); older relative entries are still replayed.
+- **Snapshots happen only on shutdown and on `PSYNC`.** There is no `SAVE` or
+  `BGSAVE` command.
 - **RDB format scope.** This server writes RDB version 11 using plain
   encodings for strings, lists, hashes and sorted sets (type 5, binary
-  scores). It reads versions 5–17, including the listpack and quicklist-2
-  encodings modern Redis writes for hashes, sorted sets and lists, and
-  rejects unsupported encodings loudly rather than discarding data. Streams
-  use a custom payload in this server's own files only — they do not
+  scores).
+- It reads versions 5–17, including the listpack and quicklist-2 encodings
+  modern Redis writes for hashes, sorted sets and lists, and rejects
+  unsupported encodings loudly rather than discarding data.
+- Streams use a custom payload in this server's own files only — they do not
   interoperate with real Redis stream RDB encodings, and there is no set type.
-  Cross-checked both directions against real `redis-server` 8.12.2 in
+- Cross-checked both directions against real `redis-server` 8.12.2 in
   December 2026 (this server loaded a Redis dump and Redis loaded this
-  server's dump; strings/lists/hashes/zsets and expiries matched). That check
-  is manual, not part of CI.
+  server's dump; strings/lists/hashes/zsets and expiries matched). The exact
+  `redis-server --version` output is in the [Benchmark](#benchmark) section.
+  That check is manual, not part of CI.
 
 ### Key expiry
 
 - `EXPIRE`/`PEXPIRE`/`SET` PX/EX store absolute deadlines in milliseconds for
-  every data type; `PERSIST` removes them. Key accesses purge expired keys
-  lazily before operating, and the event loop calls `purgeExpiredKeys()` on
-  each iteration (with a 100 ms selector timeout when idle) while holding the
-  command-execution lock.
+  every data type; `PERSIST` removes them.
+- Key accesses purge expired keys lazily before operating.
+- The event loop calls `purgeExpiredKeys()` on each iteration (with a 100 ms
+  selector timeout when idle) while holding the command-execution lock.
 - `TTL` rounds remaining time to nearest seconds with `(remaining + 500) /
-  1000`; `PTTL` returns exact milliseconds. Missing keys return `-2`, keys with
-  no expiry return `-1`; expired keys are removed before `TYPE`, `EXISTS`,
-  `KEYS`, and data commands observe them.
-- Expiry is propagated and AOF-logged as a relative delay (the original
-  `EXPIRE`/`PEXPIRE` argument), so replay/replication timing can drift from the
-  original wall-clock deadline. RDB stores absolute expiry timestamps and drops
-  already-expired keys on save/load. `INCR` and `INCRBY` preserve the remaining
-  TTL.
+  1000`; `PTTL` returns exact milliseconds.
+- Missing keys return `-2`, keys with no expiry return `-1`.
+- Expired keys are removed before `TYPE`, `EXISTS`, `KEYS`, and data commands
+  observe them.
+- **AOF:** expiry is logged as an absolute deadline (`PEXPIREAT` for
+  `EXPIRE`/`PEXPIRE`, `SET ... PXAT` for `SET` PX/EX), so a restart does not
+  restart the TTL clock. Covered by an integration test that records a `PTTL`,
+  restarts after a delay, and checks the remaining TTL reflects the original
+  deadline.
+- **Replication:** expiry is propagated as a relative delay (the original
+  `EXPIRE`/`PEXPIRE`/`SET` TTL argument), so a replica's deadline can drift
+  from the master's by the replication lag.
+- RDB stores absolute expiry timestamps and drops already-expired keys on
+  save/load.
+- `INCR` and `INCRBY` preserve the remaining TTL.
 
 ### Tested client coverage
 
-- Integration tests live in `ServerIntegrationTest` and use a custom RESP
-  client, not the real `redis-cli` (one test sends
-  `CLIENT SETINFO lib-name redis-cli` as a protocol stub check). There is no
-  automated compatibility suite using the real `redis-cli`; the Docker
-  healthcheck only runs `redis-cli ... PING` (expecting `PONG`).
-- Socket-level integration tests exercise: `PING`, `PING hello`,
-  `CLIENT SETINFO`, `HELLO`, `HELLO 3`, `SELECT 0`, rejected `SELECT 1`,
-  `SET`/`GET`, `MSET`/`MGET`, `APPEND`, `STRLEN`, `INCR` (non-integer error,
-  missing-key creation with no TTL, and TTL preservation), `INCRBY`, `DECRBY`,
-  `EXISTS`, `KEYS`, `SET` with `PX`/`NX`/`XX`/`GET`, `PTTL`, `PEXPIRE`,
-  `PERSIST`, `LPUSH`, `LLEN`, `TYPE`, `TTL`, `MULTI`/`EXEC`,
-  `SUBSCRIBE`/`PUBLISH`, `FLUSHALL`, restart persistence, master/replica
-  propagation (`SET` and `INCRBY` on the master, `GET` on the replica), a
-  fragmented request larger than the initial buffer, a request sent one byte
-  at a time plus an every-split-point loop over a command (also covered at unit
-  level for every prefix in `RequestParserTest`), pipelined commands in one
-  write, oversized/invalid length rejection, a >4 KB RDB snapshot transferred
-  across reads during replication, continuous `INCR` during PSYNC (20
-  iterations) asserting no duplication on the replica, RESP-framed AOF
-  round-tripping values with spaces across a restart (plus legacy-format
-  replay), and a truncated RESP AOF failing startup. Unit tests cover parsers
-  (including every split point and listpack decoding) and individual command
-  classes. RDB files were additionally cross-checked manually against real
-  Redis 8.12.2 in both directions (see above); compatibility with a real
-  `redis-cli` beyond `PING` is not claimed.
+Integration tests live in `ServerIntegrationTest`
+(`src/test/java/integration/ServerIntegrationTest.java`) and use a custom RESP
+client, not the real `redis-cli`. The full command/scenario list is in
+[docs/TESTING.md](docs/TESTING.md).
+
+| Area | What the tests prove |
+| --- | --- |
+| Connection & strings | `PING`, `HELLO`, `SELECT 0` (and `SELECT 1` rejected), `SET`/`GET`/`MGET`/`APPEND`/`STRLEN`, `INCR`/`INCRBY`/`DECRBY` including TTL preservation |
+| Keys & expiry | `EXISTS`, `KEYS`, `TTL`/`PTTL`/`PEXPIRE`/`PERSIST`, `SET` with `PX`/`NX`/`XX`/`GET` |
+| Lists & transactions | `LPUSH`/`LLEN`/`LRANGE`, `MULTI`/`EXEC`, `FLUSHALL` |
+| Framing | Fragmented and pipelined requests, requests larger than the initial buffer, one-byte-at-a-time delivery, every split point (also in `RequestParserTest`), oversized/invalid length rejection |
+| Pub/sub | `SUBSCRIBE`/`PUBLISH` over real sockets |
+| Persistence | Restart recovery, RESP-framed AOF round-tripping values with spaces, legacy AOF replay, absolute-expiry replay across downtime, truncated AOF failing startup |
+| Replication | `SET`/`INCRBY` propagation to a replica, >4 KB RDB snapshot transferred across reads, continuous `INCR` during `PSYNC` (20 iterations) with no duplication |
 
 ## Benchmark
 
 Measured with `redis-benchmark` (identical command for both servers, same
-machine, December 2026):
+machine, December 2026). `/tmp` server output was redirected to a file.
+
+Setup — both servers persisted with AOF fsync every second, so the comparison
+is like-for-like:
+
+- This implementation: AOF on (every write), `EVERY_SEC` fsync policy (the default).
+- Real Redis: `redis-server --appendonly yes --appendfsync everysec --save ''`.
+
+```text
+$ redis-server --version
+Redis server v=8.12.2 sha=00000000:1 malloc=jemalloc-5.3.0 bits=64 build=45cb64290a692cbf
+```
+
+A discarded warm-up run (`-n 100000`) preceded the measured run so the JIT is
+warm:
 
 ```bash
-redis-benchmark -p <port> -t set,get -n 100000 -c 50 -P 16
+redis-benchmark -p <port> -t set,get -n 1000000 -c 50 -P 16
 ```
 
 | Server | SET (req/s) | GET (req/s) |
 | --- | ---: | ---: |
-| This implementation | 15,342 | 19,059 |
-| Real Redis 8.12.2 | 310,559 | 469,484 |
+| This implementation | 19,036 | 19,293 |
+| Real Redis 8.12.2 | 253,165 | 603,136 |
 
-That is roughly **5% of Redis's SET throughput and 4% of its GET throughput**
-under this workload. The gap is expected for an unoptimized single-threaded
-JVM implementation with per-request logging; the point of the number is the
-comparison, not the absolute value.
+That is roughly **8% of Redis's SET throughput and 3% of its GET throughput**
+under this workload.
+
+Per-request logging was tested as an explanation and ruled out: re-running
+with logging turned down to WARN
+(`-Dorg.slf4j.simpleLogger.defaultLogLevel=warn`) gave 19,243 SET req/s and
+19,422 GET req/s — within ~1% of the INFO numbers above. The gap is not
+logging; the point of the number is the comparison, not the absolute value.
 
 Local environment: Intel Core i7-10510U @ 1.80 GHz (8 logical CPUs), Linux
-7.0.0-44-generic x86_64, OpenJDK 25.0.5.1 (the build targets Java 21).
+7.0.0-44-generic x86_64, OpenJDK 25.0.5.1 (the build targets Java 21; CI runs
+on Java 21).
 `scripts/benchmark.py` is an older Python client script kept for reference;
 it is not comparable to the `redis-benchmark` figures above.
-
-## Tech Stack
-- **Language:** Java  
-- **Build Tool:** Maven  
-- **Networking:** Java NIO  
-- **Containerization:** Docker & Docker Compose  
-
-
-## Getting Started
-
-Prerequisites: Java 21 or newer and Maven (or Docker). The build targets
-Java 21; development and benchmarking used OpenJDK 25.
-
-### Option A: Docker Compose (30-second demo)
-```bash
-git clone https://github.com/AyushDocs/RedisImpl.git
-cd RedisImpl
-
-docker compose up -d --build
-redis-cli -p 6379 PING          # PONG
-redis-cli -p 6379 SET user:1 Alice
-redis-cli -p 6379 GET user:1    # Alice
-redis-cli -p 6380 GET user:1    # Alice (replica, after propagation)
-docker compose down
-```
-
-Run a single master only with `docker build -t redis-clone .` and
-`docker run -p 6379:6379 redis-clone`. Set `REDIS_PASSWORD` in the
-environment to enable `AUTH`; `DATA_DIR` defaults to `/data` in containers
-and `./data` locally.
-
-### Configuration notes
-
-- When `REDIS_PASSWORD` is set, clients must `AUTH <password>` before other
-  commands (the same password is used by master and replica). Unset/empty
-  disables authentication. Passwords are compared without early exit, but the
-  protocol is plaintext — trusted networks only.
-- An optional per-connection fixed-window rate limit exists but is **disabled
-  by default**; set `REDIS_RATE_LIMIT_MAX_REQUESTS` to a positive integer to
-  cap requests per connection per second.
-- Pub/sub is transient: messages go only to clients subscribed at publish
-  time (exact channel name, no pattern matching) and are not retained.
-
-### Option B: Local jar
-```bash
-mvn clean package
-java -jar target/redis-1.0-SNAPSHOT.jar --port 6379
-# replica: java -jar target/redis-1.0-SNAPSHOT.jar --port 6380 --replicaof "127.0.0.1 6379"
-```
-
-### Tests
-```bash
-mvn test   # unit tests + socket-level integration tests (persistence, replication, pub/sub)
-```
-
-### Example Usage
-```bash
-redis-cli -p 6379
-
-SET user:1 Alice
-GET user:1
-SET session:1 abc EX 60
-TTL session:1
-
-LPUSH tasks "build redis clone"
-HSET profile name Alice age 24
-
-MULTI
-SET a 10
-SET b 20
-EXEC
-```
-
