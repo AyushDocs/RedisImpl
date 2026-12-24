@@ -23,6 +23,8 @@ public class Client implements Observer {
     private int requestsInWindow;
     private final List<Request> queuedRequests;
     private final Set<Channel> subscribedChannels;
+    private final java.io.ByteArrayOutputStream pendingWrites = new java.io.ByteArrayOutputStream();
+    private boolean batchingWrites;
 
     public Client(SocketChannel socketChannel) {
         this.socketChannel = socketChannel;
@@ -65,7 +67,35 @@ public class Client implements Observer {
         }
     }
 
-    public void write(byte[] bytes) throws IOException {
+    /**
+     * Writes already-buffered replies in one write-until-complete loop.
+     * While a read batch is being processed (see {@link #beginWriteBatch()}),
+     * {@link #write} appends to a per-client buffer instead of issuing one
+     * socket write per reply; the batch is flushed once at the end.
+     */
+    public synchronized void beginWriteBatch() {
+        batchingWrites = true;
+    }
+
+    public synchronized void flushWriteBatch() throws IOException {
+        batchingWrites = false;
+        if (pendingWrites.size() == 0) {
+            return;
+        }
+        byte[] bytes = pendingWrites.toByteArray();
+        pendingWrites.reset();
+        writeFully(bytes);
+    }
+
+    public synchronized void write(byte[] bytes) throws IOException {
+        if (batchingWrites) {
+            pendingWrites.write(bytes, 0, bytes.length);
+            return;
+        }
+        writeFully(bytes);
+    }
+
+    private void writeFully(byte[] bytes) throws IOException {
         ByteBuffer out = ByteBuffer.wrap(bytes);
         while (out.hasRemaining()) {
             socketChannel.write(out);
@@ -73,6 +103,11 @@ public class Client implements Observer {
     }
 
     public void closeConnection() {
+        try {
+            flushWriteBatch();
+        } catch (IOException ignored) {
+            // peer already gone; pending replies cannot be delivered
+        }
         try {
             if (socketChannel != null) {
                 socketChannel.close();

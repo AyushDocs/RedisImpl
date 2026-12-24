@@ -102,7 +102,9 @@ public class EventLoop {
             CommandExecutor.getInstance().lock();
             try {
                 buffer.flip();
+                boolean closeAfterBatch = false;
                 try {
+                    client.beginWriteBatch();
                     while (buffer.hasRemaining()) {
                         int commandStart = buffer.position();
                         Request request;
@@ -116,8 +118,8 @@ public class EventLoop {
                             break;
                         } catch (IOException e) {
                             log.debug("Invalid request from client", e);
-                            closeClient(key, client);
-                            return;
+                            closeAfterBatch = true;
+                            break;
                         }
 
                         try {
@@ -125,12 +127,23 @@ public class EventLoop {
                             handlerChain.doFilter(request, new Response());
                         } catch (IOException e) {
                             log.debug("Client request failed", e);
-                            closeClient(key, client);
-                            return;
+                            closeAfterBatch = true;
+                            break;
                         }
                     }
                 } finally {
+                    // Flush replies batched during this read before any close,
+                    // matching the previous one-write-per-reply ordering.
+                    try {
+                        client.flushWriteBatch();
+                    } catch (IOException e) {
+                        log.debug("Failed to flush batched replies", e);
+                        closeAfterBatch = true;
+                    }
                     client.compactBuffer();
+                }
+                if (closeAfterBatch) {
+                    closeClient(key, client);
                 }
             } finally {
                 CommandExecutor.getInstance().unlock();
