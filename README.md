@@ -18,7 +18,8 @@ This project implements core Redis functionality from scratch, focusing on perfo
 - **Pub/Sub messaging**
 - **Streams**
 - **Transactions**
-- **Full-resync replication from an RDB snapshot (no partial resync yet)**
+- **Full-resync replication from an RDB snapshot (no partial resync yet), atomic snapshot-to-stream handover**
+- **Handles TCP-fragmented and pipelined requests with per-client frame buffers, bounded by size and length caps**
 - **Append-Only File (AOF) Persistence**
 - **Redis-compatible RDB snapshots** for strings, lists, hashes, sorted sets, and streams
 
@@ -177,7 +178,8 @@ See [Key expiry](#key-expiry) below for details.
   TCP retry loop, a disconnect during the handshake, snapshot transfer, or
   command stream terminates `SlaveReplicationHandler`; the replica does not
   reconnect or resume. Restarting the replica starts a new full sync. On the
-  master, a replica whose socket errors is logged but not removed.
+  master, a replica whose socket errors during propagation is removed and its
+  connection closed.
 - **No snapshot write buffer.** The snapshot is taken and RDB-encoded
   synchronously on the single event-loop thread while the command-execution
   lock is held. There is no fork, copy-on-write, or background snapshot.
@@ -185,16 +187,23 @@ See [Key expiry](#key-expiry) below for details.
   committed concurrently, and writes committed afterwards are propagated
   through `MasterReplicationHandler`'s shared single-thread executor. There is
   no per-replica or shared replication buffer/backlog.
-- **Handover caveat.** The replica is added to the master's replica set in
-  `PSYNC` post-processing, after the snapshot write is attempted. Because
-  earlier write-propagation tasks are queued asynchronously, a task submitted
-  before `PSYNC` can observe the newly added replica and send a pre-snapshot
-  write after the RDB, potentially double-applying non-idempotent commands
-  (for example `INCR`). Snapshot/stream ordering is therefore not atomic.
-- **Partial socket writes are not handled.** RDB snapshots and propagated
-  commands are written once to a non-blocking channel without an output queue.
-  A large snapshot/command or slow replica can be partially written (or written
-  0 bytes), with the remainder silently lost.
+- **Atomic snapshot-to-stream handover.** `PSYNC` holds the command-execution
+  lock across snapshot creation, the RDB write, and replica registration, so
+  no write can commit between the snapshot and registration.
+  `MasterReplicationHandler.propagateRequests` also snapshots the target
+  replica set at submission time (`List.copyOf(...)`), so a propagation task
+  queued before `PSYNC` can never observe the newly registered replica and
+  re-send a pre-snapshot write after the RDB. This prevents double-applying
+  non-idempotent commands (for example `INCR`). Covered by a test that fires
+  continuous `INCR`s during full resync, 20 iterations, and asserts the
+  replica counter equals the master's.
+- **RDB transfer path.** The replica reads the RDB bulk string
+  (`$<len>\r\n<bytes>`, with no trailing CRLF) in `receiveRdbFile` by reading
+  exactly `<len>` bytes into a dedicated buffer across as many reads as
+  needed; it does not go through `RespDeserializer.parseBulkString` (which
+  expects a trailing CRLF). The replication command stream after the snapshot
+  uses the same per-client growable, compacting frame buffer as the event
+  loop, so fragmented/pipelined replication commands are handled.
 
 ### Event loop and clients
 
@@ -209,15 +218,24 @@ See [Key expiry](#key-expiry) below for details.
   length above 32 MiB, a negative length other than the `-1` null bulk string,
   or an array longer than 1,000,000 elements is rejected by closing that
   client's connection. Declared bulk lengths are validated and checked against
-  the currently buffered bytes before allocating the payload array. Malformed
-  input from one client is isolated and does not terminate the server.
-- Response writes call `SocketChannel.write` once and ignore the returned byte
-  count. Slow clients do not block other clients, but their
-  responses/messages can be silently truncated or dropped; there is no
-  `OP_WRITE` queue or backpressure. Expensive commands and synchronous
-  operations (such as `KEYS`, large range replies, and `PSYNC`
-  snapshotting/encoding) do stall every client because the loop is
-  single-threaded.
+  the currently buffered bytes before allocating the payload array, and array
+  parsing uses a small initial `ArrayList` capacity (not the declared length),
+  so neither allocation is sized by an unvalidated header. Malformed input
+  from one client is isolated and does not terminate the server. The caps are
+  per connection, so many clients each holding a large buffer can still
+  exhaust memory; there is no global per-server frame memory budget. When a
+  grown buffer becomes empty after compaction it is replaced with a fresh
+  4 KB buffer. Parsing an incomplete command is side-effect free (it only
+  allocates the partially built item list, which is discarded), but a large
+  array is re-parsed from the start on each read, so fragmented very large
+  arrays have quadratic re-parsing cost.
+- Response/propagation writes loop `SocketChannel.write` until the buffer is
+  fully written, so partial writes are no longer silently truncated for a
+  responsive client. There is still no `OP_WRITE` output queue or
+  backpressure: a very slow or stuck client can stall the single-threaded
+  loop in that write loop instead of having its reply dropped. Expensive
+  commands and synchronous operations (such as `KEYS`, large range replies,
+  and `PSYNC` snapshotting/encoding) likewise stall every client.
 
 ### Startup persistence
 
@@ -257,7 +275,7 @@ See [Key expiry](#key-expiry) below for details.
 
 ### Tested client coverage
 
-- Covered by 10 integration tests using a custom RESP client, not the real
+- Covered by 13 integration tests using a custom RESP client, not the real
   `redis-cli`. There is no automated compatibility suite using the real
   `redis-cli`. The Docker healthcheck only runs `redis-cli ... PING` (expecting
   `PONG`). `ServerIntegrationTest` uses a small custom RESP client (one test
@@ -270,10 +288,14 @@ See [Key expiry](#key-expiry) below for details.
   `PERSIST`, `LPUSH`, `LLEN`, `TYPE`, `TTL`, `MULTI`/`EXEC`,
   `SUBSCRIBE`/`PUBLISH`, `FLUSHALL`, restart persistence, master/replica
   propagation (`SET` and `INCRBY` on the master, `GET` on the replica), a
-  fragmented request larger than the initial buffer, pipelined commands in one
-  write, and oversized/invalid length rejection. Unit tests cover parsers and
-  individual command classes. Compatibility with a real `redis-cli` beyond
-  `PING` is not claimed.
+  fragmented request larger than the initial buffer, a request sent one byte
+  at a time plus an every-split-point loop over a command (also covered at unit
+  level for every prefix in `RequestParserTest`), pipelined commands in one
+  write, oversized/invalid length rejection, a >4 KB RDB snapshot transferred
+  across reads during replication, and continuous `INCR` during PSYNC (20
+  iterations) asserting no duplication on the replica. Unit tests cover
+  parsers and individual command classes. Compatibility with a real
+  `redis-cli` beyond `PING` is not claimed.
 
 ## Limitations
 
@@ -284,8 +306,9 @@ See [Key expiry](#key-expiry) below for details.
 - No pattern pub/sub (`PSUBSCRIBE`), no stream consumer groups, no Lua, no ACL/TLS:
   `AUTH` is a single shared plaintext password for trusted networks only.
 - Single-threaded event loop: one expensive/blocking operation stalls all
-  clients; no eviction/`maxmemory` policy; no partial-write handling or
-  `OP_WRITE` response queue (see above).
+  clients; no eviction/`maxmemory` policy; writes loop until complete but
+  there is no `OP_WRITE` response queue/backpressure, and the 64 MiB frame
+  cap is per connection with no global memory budget (see above).
 - Replication is full-sync only, with no backlog, partial resync, reconnect
   after a failed sync/stream, or non-blocking snapshotting (see above).
 - AOF persistence uses a space-delimited line format, relative TTL replay, and
