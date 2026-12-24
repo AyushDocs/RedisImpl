@@ -26,8 +26,9 @@
   iterations) asserting no duplication on the replica, RESP-framed AOF
   round-tripping values with spaces across a restart (plus legacy-format
   replay), absolute-expiry AOF replay (a key's `PTTL` keeps counting down
-  across downtime instead of resetting), and a truncated RESP AOF failing
-  startup. Unit tests cover parsers (including every split point and listpack
+  across downtime instead of resetting, and a key whose `PEXPIREAT` deadline
+  is already past does not exist after startup), AOF preferred over a newer
+  `dump.rdb`, and a truncated RESP AOF failing startup. Unit tests cover parsers (including every split point and listpack
   decoding) and individual command classes. RDB files were additionally
   cross-checked manually against real Redis (see the README's Benchmark
   section for the exact `redis-server --version` output) in both directions;

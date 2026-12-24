@@ -633,6 +633,31 @@ class ServerIntegrationTest {
         assertTrue(error.getMessage().contains("exit"), error.getMessage());
     }
 
+    @Test
+    @Order(16)
+    void expiredAbsoluteDeadlineInAofDropsKeyAtStartup() throws Exception {
+        Path dir = Files.createTempDirectory("redis-it-aof-expired-pexpireat");
+        byte[] aof = java.util.stream.Stream.of(
+                        RespClient.encode("SET", "gone", "v"),
+                        RespClient.encode("PEXPIREAT", "gone", "1000000")) // long past
+                .reduce(new byte[0], (a, b) -> {
+                    byte[] both = java.util.Arrays.copyOf(a, a.length + b.length);
+                    System.arraycopy(b, 0, both, a.length, b.length);
+                    return both;
+                });
+        Files.write(dir.resolve("aof.txt"), aof);
+        int testPort = freePort();
+
+        Process process = startServer(testPort, dir, null);
+        try (RespClient c = new RespClient(testPort)) {
+            assertNull(c.send("GET", "gone"), "key with a past PEXPIREAT deadline must not exist");
+            assertEquals(0L, c.send("EXISTS", "gone"));
+            assertEquals(new Simple("none"), c.send("TYPE", "gone"));
+        } finally {
+            stop(process);
+        }
+    }
+
     private static long getCounter(int port, String key) throws IOException {
         try (RespClient c = new RespClient(port)) {
             Object value = c.send("GET", key);
