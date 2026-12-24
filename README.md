@@ -255,9 +255,11 @@ See [Key expiry](#key-expiry) below for details.
   partially built item list, which is discarded).
 - A large array is re-parsed from the start on each read, so fragmented very
   large arrays have quadratic re-parsing cost.
-- Response/propagation writes loop `SocketChannel.write` until the buffer is
-  fully written, so partial writes are not silently truncated for a responsive
-  client.
+- Replies produced while processing one read are accumulated in a per-client
+  buffer and written to the socket once at the end of the batch (replication
+  propagation and pub/sub writes outside a batch go directly).
+- That write loops `SocketChannel.write` until the buffer is fully written, so
+  partial writes are not silently truncated for a responsive client.
 - There is still no `OP_WRITE` output queue or backpressure: a very slow or
   stuck client can stall the single-threaded loop in that write loop instead
   of having its reply dropped.
@@ -371,17 +373,23 @@ redis-benchmark -p <port> -t set,get -n 1000000 -c 50 -P 16
 
 | Server | SET (req/s) | GET (req/s) |
 | --- | ---: | ---: |
-| This implementation | 19,036 | 19,293 |
-| Real Redis 8.12.2 | 253,165 | 603,136 |
+| This implementation | 62,956 | 108,366 |
+| Real Redis 8.12.2 | 314,663 | 596,659 |
 
-That is roughly **8% of Redis's SET throughput and 3% of its GET throughput**
-under this workload.
+That is roughly **20% of Redis's SET throughput and 18% of its GET throughput**
+under this workload. This implementation is still unoptimized; the point of
+the number is the comparison, not the absolute value.
 
-Per-request logging was tested as an explanation and ruled out: re-running
-with logging turned down to WARN
-(`-Dorg.slf4j.simpleLogger.defaultLogLevel=warn`) gave 19,243 SET req/s and
-19,422 GET req/s — within ~1% of the INFO numbers above. The gap is not
-logging; the point of the number is the comparison, not the absolute value.
+How it got there (measured, same methodology): before batched writes this
+server scored 19,016 SET / 19,253 GET req/s. A JFR profile during the
+benchmark showed the event-loop thread mostly waiting (`EPoll.wait` was 74%
+of native samples), and `strace` counted 200,571 `write` syscalls for 200,000
+requests — one per reply. Replies are now accumulated per read batch and
+written once (13,066 write syscalls for the same 200,000 requests), which
+accounts for the increase above. Per-request logging was tested earlier as an
+explanation and ruled out: turning it down to WARN
+(`-Dorg.slf4j.simpleLogger.defaultLogLevel=warn`) changed throughput by
+within ~1% (19,243 SET / 19,422 GET req/s at the time).
 
 Local environment: Intel Core i7-10510U @ 1.80 GHz (8 logical CPUs), Linux
 7.0.0-44-generic x86_64, OpenJDK 25.0.5.1 (the build targets Java 21; CI runs
