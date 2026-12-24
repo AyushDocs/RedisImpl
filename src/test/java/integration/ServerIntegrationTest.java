@@ -580,10 +580,17 @@ class ServerIntegrationTest {
         try (RespClient c = new RespClient(testPort)) {
             assertEquals(1L, c.send("LPUSH", "tasks", "build redis clone"));
             assertEquals(new Simple("OK"), c.send("SET", "greeting", "hello wide world"));
+            assertEquals(new Simple("OK"), c.send("SET", "expiring", "v", "PX", "60000"));
+            assertEquals(new Simple("OK"), c.send("SET", "ttlkey", "v"));
+            assertEquals(1L, c.send("PEXPIRE", "ttlkey", "60000"));
             assertEquals(new Simple("PONG"), c.send("PING")); // ensure postExecute ran
         } finally {
             stop(process);
         }
+
+        String aof = Files.readString(dir.resolve("aof.txt"));
+        assertTrue(aof.contains("PXAT"), "SET expiry should be AOF-logged as an absolute PXAT deadline");
+        assertTrue(aof.contains("PEXPIREAT"), "PEXPIRE should be AOF-logged as an absolute PEXPIREAT deadline");
 
         // Legacy space-delimited AOF must still load.
         Files.writeString(dir.resolve("aof.txt"), "SET legacy kept\n", java.nio.file.StandardOpenOption.APPEND);
@@ -593,6 +600,12 @@ class ServerIntegrationTest {
             assertEquals(List.of("build redis clone"), c.send("LRANGE", "tasks", "0", "-1"));
             assertEquals("hello wide world", c.send("GET", "greeting"));
             assertEquals("kept", c.send("GET", "legacy"));
+            assertEquals("v", c.send("GET", "expiring"));
+            long pttl = (Long) c.send("PTTL", "expiring");
+            assertTrue(pttl > 0 && pttl <= 60000, "expiring PTTL after restart=" + pttl);
+            assertEquals("v", c.send("GET", "ttlkey"));
+            long ttlPttl = (Long) c.send("PTTL", "ttlkey");
+            assertTrue(ttlPttl > 0 && ttlPttl <= 60000, "ttlkey PTTL after restart=" + ttlPttl);
         } finally {
             stop(restarted);
         }

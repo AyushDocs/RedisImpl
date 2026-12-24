@@ -99,6 +99,26 @@ public final class PersistenceCommandServices {
         }
     }
 
+    @Command("PEXPIREAT")
+    static final class PExpireAtService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            return new ExpireSlaveRequest(
+                    items.get(1), Long.parseLong(items.get(2)),
+                    requests.model.Command.of("PEXPIREAT"), true);
+        }
+    }
+
+    @Command("EXPIREAT")
+    static final class ExpireAtService implements RequestCreator {
+        @Override
+        public Request create(List<String> items) {
+            return new ExpireSlaveRequest(
+                    items.get(1), Math.multiplyExact(Long.parseLong(items.get(2)), 1000L),
+                    requests.model.Command.of("EXPIREAT"), true);
+        }
+    }
+
     @Command("PERSIST")
     static final class PersistService implements RequestCreator {
         @Override

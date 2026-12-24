@@ -24,6 +24,7 @@ public class ExpireSlaveRequest implements Request {
     @NotNull
     private final String key;
     private final long delayMillis;
+    private final Long expiryAtMillis;
     private final Command command;
 
     public ExpireSlaveRequest(String key, long delayMillis) {
@@ -33,6 +34,15 @@ public class ExpireSlaveRequest implements Request {
     public ExpireSlaveRequest(String key, long delayMillis, Command command) {
         this.key = key;
         this.delayMillis = delayMillis;
+        this.expiryAtMillis = null;
+        this.command = command;
+    }
+
+    /** Absolute-deadline variant used by AOF replay (PEXPIREAT/EXPIREAT). */
+    public ExpireSlaveRequest(String key, long expiryAtMillis, Command command, boolean absolute) {
+        this.key = key;
+        this.delayMillis = 0;
+        this.expiryAtMillis = expiryAtMillis;
         this.command = command;
     }
 
@@ -43,6 +53,9 @@ public class ExpireSlaveRequest implements Request {
 
     @Override
     public void execute(Client client) {
-        RepositoryManager.getInstance().expire(key, delayMillis);
+        long delay = expiryAtMillis != null
+                ? expiryAtMillis - System.currentTimeMillis()
+                : delayMillis;
+        RepositoryManager.getInstance().expire(key, delay);
     }
 }

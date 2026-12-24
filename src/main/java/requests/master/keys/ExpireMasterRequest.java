@@ -42,6 +42,14 @@ public class ExpireMasterRequest extends AbstractRequest {
         List<String> requestParts = List.of(command.getName(), key, String.valueOf(delayMillis));
         byte[] request = RespSerializer.asArray(requestParts).getBytes(StandardCharsets.UTF_8);
         MasterReplicationHandler.getInstance().propagateRequests(request);
-        AOFPersistenceHandler.getInstance().appendRequest(requestParts);
+        // AOF logs the absolute deadline so replay does not drift with restart
+        // timing; replication (above) keeps the relative form.
+        Long deadline = RepositoryManager.getInstance().expiryAtMillis(key);
+        if (deadline != null) {
+            AOFPersistenceHandler.getInstance().appendRequest(
+                    List.of("PEXPIREAT", key, String.valueOf(deadline)));
+        } else {
+            AOFPersistenceHandler.getInstance().appendRequest(requestParts);
+        }
     }
 }

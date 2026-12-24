@@ -90,6 +90,13 @@ public class SetMasterRequest extends AbstractRequest {
 
         byte[] request = RespSerializer.asArray(requestParts).getBytes(StandardCharsets.UTF_8);
         MasterReplicationHandler.getInstance().propagateRequests(request);
-        AOFPersistenceHandler.getInstance().appendRequest(requestParts);
+        // AOF logs an absolute PXAT deadline; replication keeps relative TTL.
+        Long deadline = RepositoryManager.getInstance().expiryAtMillis(key);
+        if (deadline != null) {
+            AOFPersistenceHandler.getInstance().appendRequest(
+                    List.of(command.getName(), key, value, "PXAT", String.valueOf(deadline)));
+        } else {
+            AOFPersistenceHandler.getInstance().appendRequest(requestParts);
+        }
     }
 }
